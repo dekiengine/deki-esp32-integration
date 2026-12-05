@@ -155,7 +155,7 @@ struct ESP32BackendInit
             // copy (at most a quarter of that) can be a whole screen: a
             // full-screen gradient on the 9" went from 42 to 56 fps.
 #if defined(ESP32)
-            const size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
+            const size_t psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);  // deki-alloc-ok: asks the size, allocates nothing
             if (psram >= 8u * 1024u * 1024u)
             {
                 QuadBlit::SetScaledCacheLimits(psram / 4u, 256);
