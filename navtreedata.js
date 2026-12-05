@@ -28,17 +28,19 @@ var NAVTREE =
     [ "Components", "index.html#components", null ],
     [ "Feature flags", "index.html#feature-flags", null ],
     [ "Component reference", "index.html#component-reference", [
+      [ "ESP32LdoSetup", "index.html#c-esp32ldosetup", null ],
       [ "ESP32QemuDisplaySetup", "index.html#c-esp32qemudisplaysetup", null ],
       [ "ESP32SerialSetup", "index.html#c-esp32serialsetup", null ]
     ] ],
     [ "Changelog", "index.html#changelog", [
-      [ "0.40.0", "index.html#autotoc_md0", null ],
+      [ "0.50.0", "index.html#autotoc_md0", null ],
       [ "Added", "index.html#autotoc_md1", null ],
-      [ "Changed", "index.html#autotoc_md2", null ],
-      [ "Fixed", "index.html#autotoc_md3", null ],
-      [ "0.30.0", "index.html#autotoc_md4", null ],
-      [ "Changed", "index.html#autotoc_md5", null ],
-      [ "Fixed", "index.html#autotoc_md6", null ]
+      [ "Fixed", "index.html#autotoc_md2", null ],
+      [ "Changed", "index.html#autotoc_md3", null ],
+      [ "0.40.0", "index.html#autotoc_md4", null ],
+      [ "Added", "index.html#autotoc_md5", null ],
+      [ "Changed", "index.html#autotoc_md6", null ],
+      [ "Fixed", "index.html#autotoc_md7", null ]
     ] ]
   ] ]
 ];
