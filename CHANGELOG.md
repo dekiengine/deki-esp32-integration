@@ -8,7 +8,7 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
-## Unreleased
+## 0.50.0
 
 ### Added
 - ESP32-P4 builds (`idfTarget` `esp32p4`), with ESP-IDF 6.1; run on the
@@ -68,6 +68,8 @@ alongside one that has them.
   own USB port; now the UART is read too.
 
 ### Changed
+- `minEngine` 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps
+  this package's previous version.
 - On chips without `ext0` wake-up (the P4), light sleep wakes on the wake
   GPIO's level through ESP-IDF's GPIO wake-up. Other chips are unchanged.
 
