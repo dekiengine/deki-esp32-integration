@@ -30,5 +30,11 @@
     "Flash Size": "フラッシュサイズ",
     "Answers the editor's commands over the ESP32's serial port.": "ESP32 のシリアルポートで、エディターからのコマンドに応答します。",
     "ESP32 HAL": "ESP32 HAL",
-    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "Espressif の QEMU の画面を開きます。ボードなしでファームウェアのビルドを実行するためのものです。"
+    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "Espressif の QEMU の画面を開きます。ボードなしでファームウェアのビルドを実行するためのものです。",
+    "Channel": "チャンネル",
+    "ESP32 Ldo Setup": "ESP32 LDO セットアップ",
+    "Its voltage, in millivolts": "電圧 (ミリボルト)",
+    "Millivolts": "ミリボルト",
+    "The LDO channel, as the datasheet numbers it (3 for LDO_VO3)": "データシートの番号での LDO チャンネルです (LDO_VO3 なら 3)",
+    "Turns on an LDO regulator of the chip (ESP32-P4) at a set voltage, for a rail of the board.": "チップ (ESP32-P4) の LDO レギュレーターを指定の電圧でオンにし、ボードの電源レールに使います。"
 }

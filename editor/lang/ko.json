@@ -30,5 +30,11 @@
     "Flash Size": "플래시 크기",
     "Answers the editor's commands over the ESP32's serial port.": "ESP32의 시리얼 포트로 에디터의 명령에 응답합니다.",
     "ESP32 HAL": "ESP32 HAL",
-    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "보드 없이 펌웨어 빌드를 실행할 수 있도록 Espressif QEMU의 화면을 엽니다."
+    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "보드 없이 펌웨어 빌드를 실행할 수 있도록 Espressif QEMU의 화면을 엽니다.",
+    "Channel": "채널",
+    "ESP32 Ldo Setup": "ESP32 LDO 설정",
+    "Its voltage, in millivolts": "전압(밀리볼트)",
+    "Millivolts": "밀리볼트",
+    "The LDO channel, as the datasheet numbers it (3 for LDO_VO3)": "데이터시트 번호로 지정하는 LDO 채널입니다 (LDO_VO3이면 3)",
+    "Turns on an LDO regulator of the chip (ESP32-P4) at a set voltage, for a rail of the board.": "칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다."
 }

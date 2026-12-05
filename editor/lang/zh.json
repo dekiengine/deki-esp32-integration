@@ -30,5 +30,11 @@
     "Flash Size": "Flash 大小",
     "Answers the editor's commands over the ESP32's serial port.": "通过 ESP32 的串口响应编辑器的命令。",
     "ESP32 HAL": "ESP32 HAL",
-    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "打开 Espressif QEMU 的屏幕，无需开发板即可运行固件构建。"
+    "Opens the screen of Espressif's QEMU, for running a firmware build without a board.": "打开 Espressif QEMU 的屏幕，无需开发板即可运行固件构建。",
+    "Channel": "通道",
+    "ESP32 Ldo Setup": "ESP32 LDO 设置",
+    "Its voltage, in millivolts": "其电压（毫伏）",
+    "Millivolts": "毫伏",
+    "The LDO channel, as the datasheet numbers it (3 for LDO_VO3)": "LDO 通道，按数据手册的编号（LDO_VO3 为 3）",
+    "Turns on an LDO regulator of the chip (ESP32-P4) at a set voltage, for a rail of the board.": "以设定的电压打开芯片（ESP32-P4）的一个 LDO 稳压器，为开发板的一路电源供电。"
 }
