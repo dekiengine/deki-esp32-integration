@@ -8,6 +8,14 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
+## Unreleased
+
+### Changed
+- **TLS 1.3 beside 1.2.** Every build turns on mbedTLS's TLS 1.3
+  (`CONFIG_MBEDTLS_SSL_PROTO_TLS1_3`), which ESP-IDF leaves off, so https
+  reaches a server that takes only TLS 1.3. The client offers both and the
+  server picks. A board's own `sdkconfig` lines can turn it off.
+
 ## 0.50.0
 
 ### Added

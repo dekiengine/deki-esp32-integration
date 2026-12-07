@@ -1843,6 +1843,15 @@ bool ESPIDFBuilder::GenerateSdkConfigDefaults(const std::string& boardPath, cons
     }
     file << "CONFIG_LIBC_LOCKS_PLACE_IN_IRAM=n\n";
 
+    // TLS 1.3 as well as 1.2, which is all ESP-IDF turns on by default: a
+    // server that takes only TLS 1.3 (dekiengine.com and the store may) is
+    // otherwise out of reach. The client offers both and the server picks.
+    // On every chip, the P4 too: its WiFi goes through a coprocessor, but
+    // TLS runs on the P4.
+    file << "\n# TLS\n";
+    file << "CONFIG_MBEDTLS_SSL_PROTO_TLS1_2=y\n";
+    file << "CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y\n";
+
     // ESP32-S3: 64-byte data cache lines. A game reads and writes external
     // memory (PSRAM) a frame at a time, and ESP-IDF's 32-byte lines leave that
     // slower. The cache stays 32 KB: 64 KB takes another 32 KB of internal

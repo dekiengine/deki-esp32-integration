@@ -197,6 +197,23 @@ TEST_F(ESPIDFBuildFilesTest, TheWifiDriversCodeStaysInFlashUnlessTheBoardSaysOth
     EXPECT_GT(own.find("CONFIG_ESP_WIFI_IRAM_OPT=y"), own.find("CONFIG_ESP_WIFI_IRAM_OPT=n"));
 }
 
+// TLS 1.3 is on beside 1.2 on every chip, the P4 too, so a TLS 1.3-only
+// server is reachable; a board's own "sdkconfig" lines can still turn it off.
+TEST_F(ESPIDFBuildFilesTest, TLS13IsOnBesideTLS12UnlessTheBoardSaysOtherwise)
+{
+    for (const char* chip : { "esp32", "esp32s3", "esp32c3", "esp32p4" })
+    {
+        const std::string s = Sdkconfig(Board(chip));
+        EXPECT_TRUE(Contains(s, "CONFIG_MBEDTLS_SSL_PROTO_TLS1_2=y\n")) << chip;
+        EXPECT_TRUE(Contains(s, "CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y\n")) << chip;
+    }
+
+    PlatformConfig c = Board("esp32s3");
+    c.SetOptionList("sdkconfig", { "CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=n" });
+    const std::string own = Sdkconfig(c);
+    EXPECT_GT(own.find("CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=n"), own.find("CONFIG_MBEDTLS_SSL_PROTO_TLS1_3=y"));
+}
+
 TEST_F(ESPIDFBuildFilesTest, FlashSizeRoundsDownToWhatESPIDFOffers)
 {
     PlatformConfig c = Board();
