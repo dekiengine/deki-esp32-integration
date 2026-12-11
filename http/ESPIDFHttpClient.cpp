@@ -126,41 +126,36 @@ DekiHttp::IDekiHttpClient::Response Perform(const std::string& url, esp_http_cli
 
 }  // namespace
 
-std::string ESPIDFHttpClient::FetchUrl(const std::string& url)
+std::string ESPIDFHttpClient::FetchUrl([[maybe_unused]] const std::string& url)
 {
 #if defined(ESP32)
     DekiHttp::IDekiHttpClient::Response r = Perform(url, HTTP_METHOD_GET, {}, nullptr, 15000);
     return (r.status >= 200 && r.status < 300) ? std::move(r.body) : std::string();
 #else
-    (void)url;
     return {};
 #endif
 }
 
 DekiHttp::IDekiHttpClient::Response
-ESPIDFHttpClient::Get(const std::string& url, const DekiHttp::IDekiHttpClient::HeaderList& headers, uint32_t timeoutMs)
+ESPIDFHttpClient::Get([[maybe_unused]] const std::string& url,
+                      [[maybe_unused]] const DekiHttp::IDekiHttpClient::HeaderList& headers,
+                      [[maybe_unused]] uint32_t timeoutMs)
 {
 #if defined(ESP32)
     return Perform(url, HTTP_METHOD_GET, headers, nullptr, timeoutMs);
 #else
-    (void)url;
-    (void)headers;
-    (void)timeoutMs;
     return {};
 #endif
 }
 
-DekiHttp::IDekiHttpClient::Response ESPIDFHttpClient::PostJson(const std::string& url, const std::string& body,
-                                                               const DekiHttp::IDekiHttpClient::HeaderList& headers,
-                                                               uint32_t timeoutMs)
+DekiHttp::IDekiHttpClient::Response
+ESPIDFHttpClient::PostJson([[maybe_unused]] const std::string& url, [[maybe_unused]] const std::string& body,
+                           [[maybe_unused]] const DekiHttp::IDekiHttpClient::HeaderList& headers,
+                           [[maybe_unused]] uint32_t timeoutMs)
 {
 #if defined(ESP32)
     return Perform(url, HTTP_METHOD_POST, headers, &body, timeoutMs);
 #else
-    (void)url;
-    (void)body;
-    (void)headers;
-    (void)timeoutMs;
     return {};
 #endif
 }

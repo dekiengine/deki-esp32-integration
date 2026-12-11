@@ -57,10 +57,9 @@ void ESP32MemoryProvider::Shutdown()
 // Only where PSRAM can do DMA at all (the S2 and S3). The classic ESP32
 // registers its PSRAM without MALLOC_CAP_DMA, so asking for it there fails
 // every External allocation, on a board with megabytes free.
-void* ESP32MemoryProvider::AllocateExternalBytes(size_t size, bool needsDma)
+void* ESP32MemoryProvider::AllocateExternalBytes(size_t size, [[maybe_unused]] bool needsDma)
 {
 #if SOC_PSRAM_DMA_CAPABLE
-    (void)needsDma;
     return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA | MALLOC_CAP_CACHE_ALIGNED);
 #else
     if (needsDma)
@@ -114,7 +113,7 @@ void* ESP32MemoryProvider::Allocate(Memory::Region region, size_t bytes, bool ne
     return heap_caps_aligned_alloc(16, bytes, caps);
 }
 
-void ESP32MemoryProvider::Free(Memory::Region region, void* ptr)
+void ESP32MemoryProvider::Free([[maybe_unused]] Memory::Region region, void* ptr)
 {
     if (!ptr)
     {
@@ -122,7 +121,6 @@ void ESP32MemoryProvider::Free(Memory::Region region, void* ptr)
     }
     // Everything this provider hands out comes from the heap_caps allocator,
     // and heap_caps_free takes any of it, so the region changes nothing here.
-    (void)region;
     heap_caps_free(ptr);
 }
 

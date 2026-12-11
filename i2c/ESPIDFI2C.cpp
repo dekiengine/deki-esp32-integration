@@ -114,7 +114,7 @@ void ESPIDFI2C::Shutdown()
     m_State = Deki::PackageState::Uninitialized;
 }
 
-bool ESPIDFI2C::Probe(uint8_t addr)
+bool ESPIDFI2C::Probe([[maybe_unused]] uint8_t addr)
 {
 #if defined(ESP32)
     if (!m_Bus)
@@ -124,12 +124,12 @@ bool ESPIDFI2C::Probe(uint8_t addr)
     // The bus probes directly, so a device that is not there costs no handle.
     return i2c_master_probe(static_cast<i2c_master_bus_handle_t>(m_Bus), addr, 50) == ESP_OK;
 #else
-    (void)addr;
     return false;
 #endif
 }
 
-bool ESPIDFI2C::Read(uint8_t addr, uint8_t reg, uint8_t* dst, size_t len)
+bool ESPIDFI2C::Read([[maybe_unused]] uint8_t addr, [[maybe_unused]] uint8_t reg, [[maybe_unused]] uint8_t* dst,
+                     [[maybe_unused]] size_t len)
 {
 #if defined(ESP32)
     if (!dst || len == 0 || !m_Bus)
@@ -145,15 +145,12 @@ bool ESPIDFI2C::Read(uint8_t addr, uint8_t reg, uint8_t* dst, size_t len)
     // Write the register then read, as one transaction with a repeated start.
     return i2c_master_transmit_receive(dev, &reg, 1, dst, len, 50) == ESP_OK;
 #else
-    (void)addr;
-    (void)reg;
-    (void)dst;
-    (void)len;
     return false;
 #endif
 }
 
-bool ESPIDFI2C::WriteRead(uint8_t addr, const uint8_t* tx, size_t txLen, uint8_t* rx, size_t rxLen)
+bool ESPIDFI2C::WriteRead([[maybe_unused]] uint8_t addr, [[maybe_unused]] const uint8_t* tx,
+                          [[maybe_unused]] size_t txLen, [[maybe_unused]] uint8_t* rx, [[maybe_unused]] size_t rxLen)
 {
 #if defined(ESP32)
     if (!tx || txLen == 0 || !rx || rxLen == 0 || !m_Bus)
@@ -167,16 +164,11 @@ bool ESPIDFI2C::WriteRead(uint8_t addr, const uint8_t* tx, size_t txLen, uint8_t
     }
     return i2c_master_transmit_receive(dev, tx, txLen, rx, rxLen, 50) == ESP_OK;
 #else
-    (void)addr;
-    (void)tx;
-    (void)txLen;
-    (void)rx;
-    (void)rxLen;
     return false;
 #endif
 }
 
-bool ESPIDFI2C::WriteRaw(uint8_t addr, const uint8_t* tx, size_t len)
+bool ESPIDFI2C::WriteRaw([[maybe_unused]] uint8_t addr, [[maybe_unused]] const uint8_t* tx, [[maybe_unused]] size_t len)
 {
 #if defined(ESP32)
     if (!tx || len == 0 || !m_Bus)
@@ -190,14 +182,11 @@ bool ESPIDFI2C::WriteRaw(uint8_t addr, const uint8_t* tx, size_t len)
     }
     return i2c_master_transmit(dev, tx, len, 50) == ESP_OK;
 #else
-    (void)addr;
-    (void)tx;
-    (void)len;
     return false;
 #endif
 }
 
-bool ESPIDFI2C::ReadRaw(uint8_t addr, uint8_t* dst, size_t len)
+bool ESPIDFI2C::ReadRaw([[maybe_unused]] uint8_t addr, [[maybe_unused]] uint8_t* dst, [[maybe_unused]] size_t len)
 {
 #if defined(ESP32)
     if (!dst || len == 0 || !m_Bus)
@@ -212,14 +201,12 @@ bool ESPIDFI2C::ReadRaw(uint8_t addr, uint8_t* dst, size_t len)
 
     return i2c_master_receive(dev, dst, len, 50) == ESP_OK;
 #else
-    (void)addr;
-    (void)dst;
-    (void)len;
     return false;
 #endif
 }
 
-bool ESPIDFI2C::Write(uint8_t addr, uint8_t reg, const uint8_t* src, size_t len)
+bool ESPIDFI2C::Write([[maybe_unused]] uint8_t addr, [[maybe_unused]] uint8_t reg, [[maybe_unused]] const uint8_t* src,
+                      [[maybe_unused]] size_t len)
 {
 #if defined(ESP32)
     if (!src || len == 0 || !m_Bus)
@@ -242,10 +229,6 @@ bool ESPIDFI2C::Write(uint8_t addr, uint8_t reg, const uint8_t* src, size_t len)
 
     return i2c_master_transmit(dev, buffer.data(), buffer.size(), 50) == ESP_OK;
 #else
-    (void)addr;
-    (void)reg;
-    (void)src;
-    (void)len;
     return false;
 #endif
 }

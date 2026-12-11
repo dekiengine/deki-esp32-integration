@@ -709,7 +709,7 @@ void ESPIDFInstaller::MergeDeps(const std::string& projectPath, const std::vecto
 
 extern "C"
 {
-    DEKI_INSTALLER_API int DekiInstallerGetCount(void)
+    DEKI_INSTALLER_API int DekiInstallerGetCount()
     {
         return 1;
     }

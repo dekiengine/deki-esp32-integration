@@ -15,6 +15,9 @@ alongside one that has them.
   (`CONFIG_MBEDTLS_SSL_PROTO_TLS1_3`), which ESP-IDF leaves off, so https
   reaches a server that takes only TLS 1.3. The client offers both and the
   server picks. A board's own `sdkconfig` lines can turn it off.
+- Code moved off C idioms, with no change in behaviour: `[[maybe_unused]]` in
+  place of `(void)x`, `()` in place of `(void)` in parameter lists, named
+  casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ## 0.50.0
 

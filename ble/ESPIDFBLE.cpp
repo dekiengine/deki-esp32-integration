@@ -134,7 +134,7 @@ void FromNimbleUuid(const ble_uuid_t* in, DekiBle::DekiBLEUUID& out)
     }
     if (in->type == BLE_UUID_TYPE_16)
     {
-        const ble_uuid16_t* u = (const ble_uuid16_t*)in;
+        const auto* u = reinterpret_cast<const ble_uuid16_t*>(in);
         out.is16bit = true;
         out.shortId = u->value;
         // Expand into the Bluetooth base UUID: 00000000-0000-1000-8000-00805F9B34FB
@@ -146,7 +146,7 @@ void FromNimbleUuid(const ble_uuid_t* in, DekiBle::DekiBLEUUID& out)
     }
     else if (in->type == BLE_UUID_TYPE_128)
     {
-        const ble_uuid128_t* u = (const ble_uuid128_t*)in;
+        const auto* u = reinterpret_cast<const ble_uuid128_t*>(in);
         out.is16bit = false;
         out.shortId = 0;
         for (int i = 0; i < 16; ++i)
@@ -258,14 +258,14 @@ void DispatchScanResult(const struct ble_gap_disc_desc& disc)
         for (uint8_t i = 0; i < fields.num_uuids16 && outI < 4; ++i)
         {
             ble_uuid16_t u = { .u = { .type = BLE_UUID_TYPE_16 }, .value = fields.uuids16[i].value };
-            FromNimbleUuid((const ble_uuid_t*)&u, dev.serviceUuids[outI++]);
+            FromNimbleUuid(&u.u, dev.serviceUuids[outI++]);
         }
         for (uint8_t i = 0; i < fields.num_uuids128 && outI < 4; ++i)
         {
             ble_uuid128_t u;
             u.u.type = BLE_UUID_TYPE_128;
             std::memcpy(u.value, fields.uuids128[i].value, 16);
-            FromNimbleUuid((const ble_uuid_t*)&u, dev.serviceUuids[outI++]);
+            FromNimbleUuid(&u.u, dev.serviceUuids[outI++]);
         }
         dev.serviceUuidCount = outI;
     }
@@ -579,7 +579,7 @@ bool ESPIDFBLE::StartAdvertising(const DekiBle::DekiBLEAdvData& data)
         fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
         if (data.localName)
         {
-            fields.name = (uint8_t*)data.localName;
+            fields.name = reinterpret_cast<const uint8_t*>(data.localName);
             fields.name_len = static_cast<uint8_t>(std::strlen(data.localName));
             fields.name_is_complete = 1;
         }
@@ -692,7 +692,7 @@ bool ESPIDFBLE::BuildGattServer(DekiBle::DekiBLEServiceSpec* services, uint8_t c
 
             ble_gatt_chr_def& d = rec.chrDefs[c];
             std::memset(&d, 0, sizeof(d));
-            d.uuid = (const ble_uuid_t*)&cr.nimbleUuid;
+            d.uuid = &cr.nimbleUuid.u;
             d.access_cb = GattAccess;
             d.arg = nullptr;
             d.flags = PropsToNimble(cr.props);
@@ -704,7 +704,7 @@ bool ESPIDFBLE::BuildGattServer(DekiBle::DekiBLEServiceSpec* services, uint8_t c
         ble_gatt_svc_def& sd = s_GattSvcDefs[s];
         std::memset(&sd, 0, sizeof(sd));
         sd.type = BLE_GATT_SVC_TYPE_PRIMARY;
-        sd.uuid = (const ble_uuid_t*)&rec.nimbleUuid;
+        sd.uuid = &rec.nimbleUuid.u;
         sd.characteristics = rec.chrDefs.data();
     }
     // Zero entry ending the list
@@ -819,9 +819,9 @@ void ESPIDFBLE::DisconnectClient(DekiBle::DekiBLEConnHandle conn)
 namespace
 {
 
-int DiscChrCb(uint16_t connHandle, const struct ble_gatt_error* error, const struct ble_gatt_chr* chr, void* /*arg*/)
+int DiscChrCb([[maybe_unused]] uint16_t connHandle, const struct ble_gatt_error* error, const struct ble_gatt_chr* chr,
+              void* /*arg*/)
 {
-    (void)connHandle;
     if (error && error->status == BLE_HS_EDONE)
     {
         if (s_ClientSem)
@@ -844,9 +844,9 @@ int DiscChrCb(uint16_t connHandle, const struct ble_gatt_error* error, const str
     return 0;
 }
 
-int ReadCb(uint16_t connHandle, const struct ble_gatt_error* error, struct ble_gatt_attr* attr, void* /*arg*/)
+int ReadCb([[maybe_unused]] uint16_t connHandle, const struct ble_gatt_error* error, struct ble_gatt_attr* attr,
+           void* /*arg*/)
 {
-    (void)connHandle;
     s_ClientOp.status = error ? error->status : 0;
     if (error == nullptr || error->status == 0)
     {
@@ -861,9 +861,9 @@ int ReadCb(uint16_t connHandle, const struct ble_gatt_error* error, struct ble_g
     return 0;
 }
 
-int WriteCb(uint16_t connHandle, const struct ble_gatt_error* error, struct ble_gatt_attr* /*attr*/, void* /*arg*/)
+int WriteCb([[maybe_unused]] uint16_t connHandle, const struct ble_gatt_error* error, struct ble_gatt_attr* /*attr*/,
+            void* /*arg*/)
 {
-    (void)connHandle;
     s_ClientOp.status = error ? error->status : 0;
     if (s_ClientSem)
     {
@@ -881,17 +881,16 @@ bool ESPIDFBLE::DiscoverService(DekiBle::DekiBLEConnHandle conn, const DekiBle::
     {
         return false;
     }
-    ble_uuid_any_t any;
+    // Filtering by service UUID needs the service's handle range first, so
+    // this discovers every characteristic and leaves matching by UUID to the
+    // caller.
+    [[maybe_unused]] ble_uuid_any_t any;
     ToNimbleUuid(service, any);
 
     xSemaphoreTake(s_ClientSem, 0);
     s_ClientOp = {};
 
     int rc = ble_gattc_disc_all_chrs(conn, 0x0001, 0xFFFF, DiscChrCb, nullptr);
-    // Filtering by service UUID needs the service's handle range first, so
-    // this discovers every characteristic and leaves matching by UUID to the
-    // caller.
-    (void)any;
     if (rc != 0)
     {
         m_LastError = "ble_gattc_disc_all_chrs failed";

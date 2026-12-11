@@ -14,8 +14,8 @@ namespace DekiEsp32
 
 #ifdef ESP32
 
-#define SERIAL_UART_NUM UART_NUM_0
-#define SERIAL_BUF_SIZE 256
+constexpr uart_port_t kSerialUart = UART_NUM_0;
+constexpr int kSerialBufferSize = 256;
 #endif
 
 bool ESP32SerialCommands::s_Initialized = false;
@@ -24,12 +24,12 @@ bool ESP32SerialCommands::s_InStorageMode = false;
 #ifdef ESP32
 static void serial_send(const char* str)
 {
-    uart_write_bytes(SERIAL_UART_NUM, str, strlen(str));
-    uart_write_bytes(SERIAL_UART_NUM, "\r\n", 2);
+    uart_write_bytes(kSerialUart, str, strlen(str));
+    uart_write_bytes(kSerialUart, "\r\n", 2);
 }
 #endif
 
-void ESP32SerialCommands::Initialize(unsigned long baudRate)
+void ESP32SerialCommands::Initialize([[maybe_unused]] unsigned long baudRate)
 {
 #ifdef ESP32
     if (s_Initialized)
@@ -45,13 +45,11 @@ void ESP32SerialCommands::Initialize(unsigned long baudRate)
     uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
     uart_config.source_clk = UART_SCLK_DEFAULT;
 
-    uart_param_config(SERIAL_UART_NUM, &uart_config);
-    uart_driver_install(SERIAL_UART_NUM, SERIAL_BUF_SIZE * 2, 0, 0, nullptr, 0);
+    uart_param_config(kSerialUart, &uart_config);
+    uart_driver_install(kSerialUart, kSerialBufferSize * 2, 0, 0, nullptr, 0);
 
     s_Initialized = true;
     DEKI_LOG_INTERNAL("ESP32SerialCommands: Initialized at %lu baud", baudRate);
-#else
-    (void)baudRate;
 #endif
 }
 
@@ -59,19 +57,19 @@ void ESP32SerialCommands::ProcessCommands()
 {
 #ifdef ESP32
     size_t available = 0;
-    uart_get_buffered_data_len(SERIAL_UART_NUM, &available);
+    uart_get_buffered_data_len(kSerialUart, &available);
     if (available == 0)
     {
         return;
     }
 
     // Read up to the newline.
-    char buf[SERIAL_BUF_SIZE];
+    char buf[kSerialBufferSize];
     int len = 0;
     while (len < static_cast<int>(sizeof(buf)) - 1)
     {
         uint8_t c;
-        int read = uart_read_bytes(SERIAL_UART_NUM, &c, 1, pdMS_TO_TICKS(10));
+        int read = uart_read_bytes(kSerialUart, &c, 1, pdMS_TO_TICKS(10));
         if (read <= 0 || c == '\n')
         {
             break;

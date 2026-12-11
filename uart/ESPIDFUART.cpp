@@ -65,7 +65,7 @@ void ESPIDFUART::Shutdown()
     m_State = Deki::PackageState::Uninitialized;
 }
 
-int ESPIDFUART::Read(uint8_t* dst, size_t maxLen, uint32_t timeoutMs)
+int ESPIDFUART::Read([[maybe_unused]] uint8_t* dst, [[maybe_unused]] size_t maxLen, [[maybe_unused]] uint32_t timeoutMs)
 {
 #if defined(ESP32)
     if (!dst || maxLen == 0)
@@ -74,14 +74,11 @@ int ESPIDFUART::Read(uint8_t* dst, size_t maxLen, uint32_t timeoutMs)
     }
     return uart_read_bytes(static_cast<uart_port_t>(m_Port), dst, maxLen, pdMS_TO_TICKS(timeoutMs));
 #else
-    (void)dst;
-    (void)maxLen;
-    (void)timeoutMs;
     return 0;
 #endif
 }
 
-int ESPIDFUART::Write(const uint8_t* src, size_t len)
+int ESPIDFUART::Write([[maybe_unused]] const uint8_t* src, [[maybe_unused]] size_t len)
 {
 #if defined(ESP32)
     if (!src || len == 0)
@@ -90,8 +87,6 @@ int ESPIDFUART::Write(const uint8_t* src, size_t len)
     }
     return uart_write_bytes(static_cast<uart_port_t>(m_Port), reinterpret_cast<const char*>(src), len);
 #else
-    (void)src;
-    (void)len;
     return 0;
 #endif
 }

@@ -62,11 +62,7 @@ public:
 
     // Storage mode (USB MSC) is not available on plain ESP-IDF.
     bool SupportsStorageMode() const override { return false; }
-    bool SetStorageMode(bool enabled) override
-    {
-        (void)enabled;
-        return false;
-    }
+    bool SetStorageMode([[maybe_unused]] bool enabled) override { return false; }
     bool IsStorageMode() const override { return false; }
 
 private:

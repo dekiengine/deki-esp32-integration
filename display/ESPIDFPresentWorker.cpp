@@ -32,7 +32,7 @@ void TaskMain(void* param)
 }
 #endif
 
-bool StartWorker(void (*run)(void*), void* arg)
+bool StartWorker([[maybe_unused]] void (*run)(void*), [[maybe_unused]] void* arg)
 {
 #if defined(ESP32) && !defined(CONFIG_FREERTOS_UNICORE) && (SOC_CPU_CORES_NUM > 1)
     // The other core from the one starting it, which runs the engine.
@@ -45,8 +45,6 @@ bool StartWorker(void (*run)(void*), void* arg)
     }
     return true;
 #else
-    (void)run;
-    (void)arg;
     return false;
 #endif
 }

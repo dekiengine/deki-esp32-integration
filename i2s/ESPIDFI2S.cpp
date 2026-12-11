@@ -147,7 +147,8 @@ bool ESPIDFI2S::Stop()
 #endif
 }
 
-int ESPIDFI2S::Write(const void* data, size_t bytes, uint32_t timeoutMs)
+int ESPIDFI2S::Write([[maybe_unused]] const void* data, [[maybe_unused]] size_t bytes,
+                     [[maybe_unused]] uint32_t timeoutMs)
 {
 #if defined(ESP32)
     if (!m_TxHandle || !data || bytes == 0)
@@ -162,9 +163,6 @@ int ESPIDFI2S::Write(const void* data, size_t bytes, uint32_t timeoutMs)
     }
     return static_cast<int>(written);
 #else
-    (void)data;
-    (void)bytes;
-    (void)timeoutMs;
     return 0;
 #endif
 }

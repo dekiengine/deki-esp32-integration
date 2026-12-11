@@ -434,7 +434,7 @@ void ESPIDFSPIBus::Shutdown()
     m_State = Deki::PackageState::Uninitialized;
 }
 
-DekiSpi::IDekiSPIDevice* ESPIDFSPIBus::AddDevice(const DekiSpi::DeviceConfig& config)
+DekiSpi::IDekiSPIDevice* ESPIDFSPIBus::AddDevice([[maybe_unused]] const DekiSpi::DeviceConfig& config)
 {
 #if defined(ESP32)
     if (!m_Started)
@@ -504,7 +504,6 @@ DekiSpi::IDekiSPIDevice* ESPIDFSPIBus::AddDevice(const DekiSpi::DeviceConfig& co
     m_Devices.push_back(std::make_unique<ESPIDFSPIDevice>(handle, read, softCs, config, m_MaxTransferBytes));
     return m_Devices.back().get();
 #else
-    (void)config;
     return nullptr;
 #endif
 }
