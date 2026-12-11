@@ -137,12 +137,8 @@ struct ESP32BackendInit
         // first gathers eight 3-byte pixels.)
         QuadBlit::RegisterKernel(QuadBlit::KernelOp::RGB565CopyRow, &DekiEsp32::Blit::S3PIERGB565CopyRow);
 #endif
-        // ESP32-P4: large blits draw their lower rows on the other core
-        // (blit/DualCoreRows.cpp).
-        if (DekiEsp32::Blit::HasDualCoreRows())
-        {
-            QuadBlit::RegisterParallelRows(&DekiEsp32::Blit::DualCoreRows, DekiEsp32::Blit::kDualCoreMinPixels);
-        }
+        // The second core and the blender are the project's to choose:
+        // ApplyDrawingChoices, once its settings can be read (ESP32Init.cpp).
         // ESP32-P4: large plain copies by DMA (blit/P4DmaCopy.cpp).
         if (DekiEsp32::Blit::HasDmaRectCopy())
         {

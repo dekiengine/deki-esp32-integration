@@ -1646,6 +1646,14 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
     file << "    target_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_LOG_INTERNAL_ENABLED)\n";
     file << "endif()\n";
 
+    // A development build keeps the Frame Debugger, which takes the board's
+    // frames over its serial port (ESP32ScreenCapture.h). Written into the
+    // file, not read from the environment, so switching it reconfigures.
+    if (m_BuildOptions.development)
+    {
+        file << "\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_DEVELOPMENT)\n";
+    }
+
     // ESP-IDF specific: IRAM_ATTR
     if (config.OptionBool("useIramAttr", true))
     {

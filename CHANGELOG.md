@@ -10,7 +10,71 @@ alongside one that has them.
 
 ## Unreleased
 
+### Added
+- **WiFi without waiting, and the time from the internet.** The ESP-IDF
+  driver joins and searches in the background, tells a wrong password from a
+  network out of range, joins a dropped network again, and sets the clock over
+  SNTP once connected. The same on a board whose WiFi is a coprocessor (the
+  ESP32-P4 with an ESP32-C6).
+- **An SD card on the ESP32-P4's own slot.** A card on the P4's fixed
+  SDMMC pins (CLK 43, CMD 44, D0 39) is mounted on the chip's first slot,
+  leaving the second to a board's Wi-Fi chip. SDMMC cards get the chip's
+  pull-ups on every board, for those without their own.
+- **An "ESP32" section in Project Settings.** *Draw On Both Cores* (on by
+  default, as before): off, the game draws on one core and the other is
+  left to Wi-Fi, sound and your own tasks. *Hardware Fades* (on) and
+  *Hardware Fade Memory MB* (6) switch the ESP32-P4's blender, below, and
+  say how much PSRAM its copies may take. The boot log says what a board
+  uses: `[ESP32] Drawing on one core; hardware fades on (6144 KB for
+  copies)`. A board package can give its own values in its platform's
+  `settings/packages/deki-esp32-hal`. In code, `DekiEsp32::ReadDrawingChoices`.
+- **On the ESP32-P4 the chip's pixel accelerator (PPA) draws see-through
+  pictures.** A picture that fades, or has see-through parts of its own, is blended by the hardware at about
+  16 ns a pixel where the processor takes 80 to 100, so a room fading in
+  or out keeps the screen's rate on one core. It works on frames drawn
+  by one core (turn *Draw On Both Cores* off for a game made of fades), and
+  is used when the board has 8 MB of PSRAM or more, of which up to 6 MB (a
+  fifth at most) holds the copies the blender reads. The package drives
+  the blender itself (`blit/P4PpaFast.c`, 17 µs a call against the IDF
+  driver's 85), and for that keeps two of the chip's three 2D-DMA send
+  channels and one of its two receive channels for as long as the game
+  runs: a game using the 2D-DMA for something of its own has one send and
+  one receive channel left. Needs the `esp_driver_ppa` component, which
+  the package now asks for.
+- **`DEKI:SAMPLE <microseconds>`: where the processor is.** For twelve
+  seconds the board notes, 2500 times a second, the instruction the game's
+  task is at and the one it returns to, then sends those noted in frames
+  that took at least that long (`DEKI:SAMPLES kept= total= slowFrames=
+  frames= periodUs=`, a `DEKI:SAMPLE <address> <returns to> <count>` line
+  each, `DEKI:SAMPLES:END`). The editor's `device_code_profile` names the
+  functions. It sees what no timer was put around, and costs the frames it
+  measures about one percent.
+- **`DEKI:PROFILE <microseconds>`** measures only the frames that took at
+  least that long. The report says how long the frames took
+  (`seen= averageMs= worstMs= slowerThanMs=`), the game's counters
+  (`DEKI:PROFILE:COUNT`), and the slowest frames with what cost the most in
+  each (`DEKI:PROFILE:SLOW`, `DEKI:PROFILE:SLOWPART`).
+- **`DEKI:STATS` says the worst frame and what the player saw.**
+  `worstFrameMs` (the longest frame of the second), `worstWorkMs` (the most
+  any frame spent updating and drawing) and `shownFps` (frames the panel put
+  up, where the display counts them). The frame held up by sending the reply
+  is no longer counted, so asking every second no longer shows as a slow
+  frame every second.
+
+- **The Frame Debugger over the serial console.** A development build
+  (`build_firmware` with `development`, now passed to the firmware as
+  `DEKI_DEVELOPMENT`) answers `DEKI:FRAME [<baud>]`. It draws its next frame
+  whole, sends it step by step as it draws, and pauses until
+  `DEKI:FRAME:CONTINUE`. A UART console moves to the rate asked for while
+  sending, then back. `ESP32ScreenCapture.h` has the protocol. Requests are
+  now read on every pass of the main loop, so a paused game still answers.
+
 ### Changed
+- **On the ESP32-P4, parts of rows reach the DSI panel's frame buffers by
+  DMA** as whole rows did: many runs of pixels as one transfer
+  (`DmaEngine::CopyPieces`). Fewer than 4 KB stay on the CPU. On a
+  1024x600 demo drawn by one core, frames over 20 ms went from 1.1% to
+  0.7%.
 - **TLS 1.3 beside 1.2.** Every build turns on mbedTLS's TLS 1.3
   (`CONFIG_MBEDTLS_SSL_PROTO_TLS1_3`), which ESP-IDF leaves off, so https
   reaches a server that takes only TLS 1.3. The client offers both and the
@@ -18,6 +82,19 @@ alongside one that has them.
 - Code moved off C idioms, with no change in behaviour: `[[maybe_unused]]` in
   place of `(void)x`, `()` in place of `(void)` in parameter lists, named
   casts in place of C casts, `constexpr` in place of `#define` constants.
+
+### Fixed
+- **A WiFi start that failed can be tried again.** Each step of bringing the
+  stack up runs once: a second try after one failed (the driver short of
+  RAM) created the default station interface again, which asserts and
+  restarts the board. A failed `esp_wifi_init` logs the internal RAM free.
+- **A tall DMA copy on the ESP32-P4 no longer stalls the frame.** Its
+  descriptors needed kilobytes of internal RAM. With WiFi on there were none,
+  and each such copy failed, wrote three error lines to the serial port
+  (40 ms at 115200 baud) and freed the descriptors the smaller copies used.
+  Copies of up to 160 rows keep theirs in internal RAM, about 5 KB at most;
+  taller ones keep theirs in PSRAM. A length that found no memory is not
+  asked for again.
 
 ## 0.50.0
 

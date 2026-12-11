@@ -3,6 +3,7 @@
 
 #if defined(ESP32)
 #include "driver/sdspi_host.h"
+#include "sdkconfig.h"
 #include "driver/sdmmc_host.h"
 #include "driver/spi_common.h"
 #include "esp_vfs_fat.h"
@@ -305,6 +306,18 @@ bool ESPIDFSDCard::Mount()
         slot_config.clk = static_cast<gpio_num_t>(m_PinCLK);
         slot_config.cmd = static_cast<gpio_num_t>(m_PinCMD);
         slot_config.d0 = static_cast<gpio_num_t>(m_PinD0);
+        // The card's lines need pull-ups; a board without its own gets the
+        // chip's.
+        slot_config.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+#if defined(CONFIG_IDF_TARGET_ESP32P4)
+        // The ESP32-P4's first slot is wired to fixed pins (CLK 43, CMD 44,
+        // D0 39); a card on them is on that slot. Its second, which takes
+        // any pins, is where a board's Wi-Fi chip sits.
+        if (m_PinCLK == 43 && m_PinCMD == 44 && m_PinD0 == 39)
+        {
+            host.slot = SDMMC_HOST_SLOT_0;
+        }
+#endif
 
         if (m_Mode == DekiSdCard::SDCardMode::SDMMC4Bit)
         {

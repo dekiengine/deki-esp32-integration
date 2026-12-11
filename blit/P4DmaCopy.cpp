@@ -22,6 +22,7 @@
 
 #include <esp_cache.h>
 #include <esp_err.h>
+#include <esp_heap_caps.h>
 #include <esp_memory_utils.h>
 #include <esp_private/gdma.h>
 #include <esp_private/gdma_link.h>
@@ -40,6 +41,10 @@ namespace
 
 constexpr size_t kMaxDescriptorBytes = 4095;  // what one descriptor carries
 constexpr size_t kDescriptorAlign = 8;       // GDMA_LL_AXI_DESC_ALIGNMENT on the P4
+// The longest lists kept in internal RAM: about 5 KB for the pair. Taller
+// copies' go to PSRAM, so they never take the last of the internal RAM that
+// WiFi and the system need.
+constexpr int32_t kFastRows = 160;
 constexpr uint32_t kBurstBytes = 128;        // measured faster than 64 (145 against 111 MB/s)
 // Running, the DMA reports every kChunkRows rows: an EOF on each such row's
 // descriptor.
@@ -61,15 +66,29 @@ bool IRAM_ATTR OnCopied(gdma_channel_handle_t, gdma_event_data_t*, void* engine)
     return false;  // the waiter is woken through its semaphore below
 }
 
+// A pair of descriptor lists, as long as the longest copy so far.
+struct DescriptorLists
+{
+    gdma_link_list_handle_t tx = nullptr;
+    gdma_link_list_handle_t rx = nullptr;
+    int32_t rows = 0;
+    // this long found no memory: not asked for again
+    int32_t refused = INT32_MAX;
+};
 }  // namespace
 
 struct DmaEngine::State
 {
     gdma_channel_handle_t tx = nullptr;
     gdma_channel_handle_t rx = nullptr;
+    // In internal RAM, which the DMA reads fastest and the CPU fills without
+    // going through the cache; in PSRAM, the tall copies' that internal RAM
+    // has no room for.
+    DescriptorLists fast;
+    DescriptorLists roomy;
+    // The pair the copy being made uses.
     gdma_link_list_handle_t txList = nullptr;
     gdma_link_list_handle_t rxList = nullptr;
-    int32_t listRows = 0;
     SemaphoreHandle_t done = nullptr;
     std::vector<gdma_buffer_mount_config_t> txMounts;
     std::vector<gdma_buffer_mount_config_t> rxMounts;
@@ -80,6 +99,8 @@ struct DmaEngine::State
     size_t dstStride = 0;
     size_t rowBytes = 0;
     int32_t height = 0;
+    // The copy running, when it is one of pieces (CopyPieces).
+    std::vector<DmaEngine::Piece> pieces;
 };
 
 void IRAM_ATTR DmaEngine::OnReport()
@@ -159,35 +180,84 @@ bool DmaEngine::EnsureChannels()
     return true;
 }
 
-bool DmaEngine::EnsureLists(int32_t rows)
+namespace
 {
-    State& s = *m_State;
-    if (rows <= s.listRows)
+// Makes `lists` `rows` long, in PSRAM or in internal RAM; the lists it had
+// are kept until the new ones are made.
+bool GrowLists(DescriptorLists& lists, int32_t rows, bool inPsram)
+{
+    if (rows <= lists.rows)
     {
         return true;
     }
-    if (s.txList)
+    if (rows >= lists.refused)
     {
-        gdma_del_link_list(s.txList);
-        s.txList = nullptr;
+        return false;
     }
-    if (s.rxList)
-    {
-        gdma_del_link_list(s.rxList);
-        s.rxList = nullptr;
-    }
-    s.listRows = 0;
     gdma_link_list_config_t config = {};
     config.num_items = static_cast<uint32_t>(rows);
     config.item_alignment = kDescriptorAlign;
+    config.flags.items_in_ext_mem = inPsram;
     config.flags.check_owner = false;  // mounted again for every copy, after the last finished
-    if (gdma_new_link_list(&config, &s.txList) != ESP_OK || gdma_new_link_list(&config, &s.rxList) != ESP_OK)
+    gdma_link_list_handle_t tx = nullptr;
+    gdma_link_list_handle_t rx = nullptr;
+    if (gdma_new_link_list(&config, &tx) != ESP_OK || gdma_new_link_list(&config, &rx) != ESP_OK)
     {
-        return false;  // no internal RAM for them now: this copy on the CPU
+        if (tx)
+        {
+            gdma_del_link_list(tx);
+        }
+        lists.refused = rows;
+        return false;
     }
-    s.listRows = rows;
-    s.txMounts.resize(static_cast<size_t>(rows));
-    s.rxMounts.resize(static_cast<size_t>(rows));
+    if (lists.tx)
+    {
+        gdma_del_link_list(lists.tx);
+    }
+    if (lists.rx)
+    {
+        gdma_del_link_list(lists.rx);
+    }
+    lists.tx = tx;
+    lists.rx = rx;
+    lists.rows = rows;
+    return true;
+}
+}
+
+bool DmaEngine::EnsureLists(int32_t rows)
+{
+    State& s = *m_State;
+    const bool psram = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
+    // the one tried last
+    DescriptorLists& last = psram ? s.roomy : s.fast;
+    const int32_t refusedBefore = last.refused;
+    DescriptorLists* use = nullptr;
+    if (rows <= kFastRows && GrowLists(s.fast, rows, false))
+    {
+        use = &s.fast;
+    }
+    else if (psram && GrowLists(s.roomy, rows, true))
+    {
+        use = &s.roomy;
+    }
+    else
+    {
+        // once for each length that found no room
+        if (last.refused != refusedBefore)
+        {
+            DEKI_LOG_WARNING("DmaCopy (%s): no memory for %ld rows of descriptors; copies that tall stay on the CPU",
+                             m_Name, static_cast<long>(rows));
+        }
+        return false;
+    }
+    s.txList = use->tx;
+    s.rxList = use->rx;
+    if (s.txMounts.size() < static_cast<size_t>(rows))
+    {
+        s.txMounts.resize(static_cast<size_t>(rows));
+        s.rxMounts.resize(static_cast<size_t>(rows));
+    }
     return true;
 }
 
@@ -216,7 +286,12 @@ void DmaEngine::Wait(int32_t rows)
             // Stalled: stopped, and the rest copied on the CPU.
             gdma_reset(s.tx);
             gdma_reset(s.rx);
-            for (int32_t y = RowsDone(); y < s.height; ++y)
+            for (const Piece& p : s.pieces)
+            {
+                // all of them: which arrived is not known
+                std::memcpy(p.dst, p.src, p.bytes);
+            }
+            for (int32_t y = RowsDone(); s.pieces.empty() && y < s.height; ++y)
             {
                 std::memcpy(s.dst + static_cast<size_t>(y) * s.dstStride, s.src + static_cast<size_t>(y) * s.srcStride,
                             s.rowBytes);
@@ -244,6 +319,10 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
     if (height <= 0 || rowBytes == 0 || rowBytes > kMaxDescriptorBytes || !Reachable(src) || !Reachable(dst))
     {
         return RectCopyResult::Refused;
+    }
+    if (m_State)
+    {
+        m_State->pieces.clear();
     }
     const bool whole = srcStride == rowBytes && dstStride == rowBytes;
     const size_t total = rowBytes * static_cast<size_t>(height);
@@ -368,6 +447,111 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
     return done ? RectCopyResult::Done : RectCopyResult::Refused;
 }
 
+QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece* pieces, int32_t count)
+{
+    using QuadBlit::RectCopyResult;
+    // one at a time
+    Wait(INT32_MAX);
+    if (count <= 0)
+    {
+        return RectCopyResult::Refused;
+    }
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const Piece& p = pieces[i];
+        if (p.bytes == 0 || p.bytes > kMaxDescriptorBytes || !Reachable(p.src) || !Reachable(p.dst))
+        {
+            return RectCopyResult::Refused;
+        }
+    }
+    if (!EnsureChannels() || !EnsureLists(count))
+    {
+        return RectCopyResult::Refused;
+    }
+    State& s = *m_State;
+    s.pieces.assign(pieces, pieces + count);
+
+    // What the CPU wrote, in memory before the DMA reads a source or writes
+    // beside it on a destination's line; and the destinations' lines dropped
+    // from the cache, so the CPU reads what the DMA wrote. Neighbours less
+    // than kTogether apart go in one call: a call costs more than the lines.
+    constexpr uintptr_t kTogether = 4096;
+    auto sync = [&](bool destination)
+    {
+        uintptr_t begin = 0, end = 0;
+        auto flush = [&]()
+        {
+            if (end <= begin)
+            {
+                return;
+            }
+            const size_t line = esp_cache_get_line_size_by_addr(reinterpret_cast<void*>(begin));
+            if (line > 0)
+            {
+                esp_cache_msync(reinterpret_cast<void*>(begin), end - begin,
+                                ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                if (destination)
+                {
+                    const uintptr_t b = begin & ~(static_cast<uintptr_t>(line) - 1);
+                    const uintptr_t e = (end + line - 1) & ~(static_cast<uintptr_t>(line) - 1);
+                    esp_cache_msync(reinterpret_cast<void*>(b), e - b, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+                }
+            }
+            begin = end = 0;
+        };
+        for (int32_t i = 0; i < count; ++i)
+        {
+            const uintptr_t at = reinterpret_cast<uintptr_t>(destination ? pieces[i].dst : pieces[i].src);
+            if (end > begin && (at < begin || at > end + kTogether))
+            {
+                flush();
+            }
+            if (end <= begin)
+            {
+                begin = at;
+                end = at + pieces[i].bytes;
+            }
+            else if (at + pieces[i].bytes > end)
+            {
+                end = at + pieces[i].bytes;
+            }
+        }
+        flush();
+    };
+    sync(false);
+    sync(true);
+
+    for (int32_t i = 0; i < count; ++i)
+    {
+        const bool last = i == count - 1;
+        gdma_buffer_mount_config_t& tx = s.txMounts[static_cast<size_t>(i)];
+        tx = {};
+        tx.buffer = const_cast<uint8_t*>(pieces[i].src);
+        tx.buffer_alignment = 1;
+        tx.length = pieces[i].bytes;
+        tx.flags.mark_eof = last;
+        tx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
+        gdma_buffer_mount_config_t& rx = s.rxMounts[static_cast<size_t>(i)];
+        rx = {};
+        rx.buffer = pieces[i].dst;
+        rx.buffer_alignment = 1;
+        rx.length = pieces[i].bytes;
+        rx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
+    }
+    gdma_link_mount_buffers(s.txList, 0, s.txMounts.data(), static_cast<size_t>(count), nullptr);
+    gdma_link_mount_buffers(s.rxList, 0, s.rxMounts.data(), static_cast<size_t>(count), nullptr);
+
+    s.height = 1;
+    // it reports once, at its end
+    m_Whole = true;
+    m_Reports = 0;
+    m_Running = true;
+    xSemaphoreTake(s.done, 0);
+    gdma_start(s.rx, gdma_link_get_head_addr(s.rxList));
+    gdma_start(s.tx, gdma_link_get_head_addr(s.txList));
+    return RectCopyResult::Running;
+}
+
 namespace
 {
 DmaEngine s_RectEngine("rects");
@@ -406,6 +590,11 @@ struct DmaEngine::State
 };
 
 QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t*, size_t, uint8_t*, size_t, size_t, int32_t, bool)
+{
+    return QuadBlit::RectCopyResult::Refused;
+}
+
+QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece*, int32_t)
 {
     return QuadBlit::RectCopyResult::Refused;
 }

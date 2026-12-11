@@ -33,6 +33,21 @@ public:
     QuadBlit::RectCopyResult Copy(const uint8_t* src, size_t srcStride, uint8_t* dst, size_t dstStride,
                                   size_t rowBytes, int32_t height, bool mayRun);
 
+    /// A run of bytes for CopyPieces, at most 4095 of them.
+    struct Piece
+    {
+        const uint8_t* src;
+        uint8_t* dst;
+        uint32_t bytes;
+    };
+    /// Starts one copy of `count` runs of bytes, each from and to anywhere,
+    /// and returns with it running: Wait(INT32_MAX) waits for all of it.
+    /// Nothing may read or write a cache line a destination is on before
+    /// then (they are written back and dropped from the cache first, and
+    /// those between destinations less than a few KB apart with them).
+    /// Refused when the DMA cannot take it: nothing was copied.
+    QuadBlit::RectCopyResult CopyPieces(const Piece* pieces, int32_t count);
+
     /// Waits until `rows` rows of the copy running are there (all of them
     /// for INT32_MAX). A copy that stalls for 100 ms is stopped and its
     /// remaining rows copied on the CPU, said once in the log.

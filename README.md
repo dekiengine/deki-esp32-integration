@@ -41,9 +41,27 @@ chips:
   in `deki-packages.json`'s `dependencies`. Bluetooth is not available.
 - No QEMU.
 - Large blits draw their lower rows on the second core, and large plain copies (a map's view into the frame) go to the AXI DMA, which does not read the destination before writing it as the CPU's cache does. A copy over whole rows of the frame goes on while the game draws, each blit waiting only for the rows it touches.
+- Pictures drawn partly see-through (fades) are blended by its pixel
+  accelerator, the PPA, at about a fifth of the processor's cost, when the
+  board has 8 MB of PSRAM or more. It holds two of the three 2D-DMA send
+  channels and one of the two receive channels while the game runs.
 - deki-display's MIPI-DSI panels run on its DSI. Its LDO regulators are
   turned on from the boot scene with `ESP32LdoSetup` (channel, millivolts);
   the DSI PHY needs channel 3 at 2.5 V before the panel.
+
+## Project settings
+
+The **ESP32** section of the editor's Project Settings:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Draw On Both Cores | on | On a chip with two cores free for it (the ESP32-P4), splits large pictures and strips between them. Off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. |
+| Hardware Fades | on | Lets the ESP32-P4's PPA draw pictures that are partly see-through. Works on frames drawn by one core, so a game made of fading pictures is usually faster with Draw On Both Cores off. |
+| Hardware Fade Memory MB | 6 | PSRAM for the copies of pictures that fade in a colour or have see-through parts (a fifth of the PSRAM at most). 0 keeps hardware fades to plain pictures. |
+
+They are read once when the game starts, and the boot log says what the
+board uses. A board package sets its own in its platform's
+`settings/packages/deki-esp32-hal`.
 
 ## Pins
 

@@ -8,6 +8,7 @@
 
 #if defined(ESP32)
 #include <esp_attr.h>
+#include <esp_clk_tree.h>
 #include <esp_err.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -22,8 +23,11 @@
 #endif
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <climits>
+#include <cmath>
+#include <vector>
 
 namespace DekiEsp32
 {
@@ -118,6 +122,14 @@ public:
                            static_cast<unsigned>(config.width * config.height * 2 / 1024));
             return false;
         }
+        // The refresh is the one asked for, whatever clock the chip makes
+        // for the pixels: ESP-IDF divides its source by a whole number (51
+        // MHz from 240 MHz is 48 MHz) but times each line on the DSI lanes'
+        // clock, from the pixel clock asked for. Measured on the Elecrow
+        // 9": 17 885 us a refresh over 1160 of them, where 51 MHz gives
+        // 17 883 and 48 MHz would give 19 000. So no other clock is
+        // reported (m_PixelClockHz stays 0), and frames are paced to the
+        // panel's timing as written.
 
         void* fbs[3] = { nullptr, nullptr, nullptr };
         err = dpi.num_fbs == 3   ? esp_lcd_dpi_panel_get_frame_buffer(m_Panel, 3, &fbs[0], &fbs[1], &fbs[2])
@@ -202,6 +214,8 @@ public:
         return xSemaphoreTake(m_Refreshed, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
     }
 
+    uint32_t GetPixelClockHz() const override { return m_PixelClockHz; }
+
     bool GetFramesShown(uint64_t* frames, uint64_t* lastUs) const override
     {
         portENTER_CRITICAL(&m_CountLock);
@@ -280,6 +294,42 @@ public:
 
     void WaitRowsCopy() override { m_Rows.Wait(INT32_MAX); }
 
+    bool StartPartsCopy(int32_t index, const RowPart* parts, int32_t count) override
+    {
+        if (index < 0 || index >= m_BufferCount || count <= 0)
+        {
+            return false;
+        }
+        // A part longer than a descriptor carries goes as several pieces.
+        constexpr int32_t kPiecePixels = 2016;
+        m_Pieces.clear();
+        size_t bytes = 0;
+        for (int32_t i = 0; i < count; ++i)
+        {
+            const RowPart& p = parts[i];
+            if (p.x < 0 || p.y < 0 || p.pixels <= 0 || p.y >= m_Height || p.x + p.pixels > m_Width)
+            {
+                return false;
+            }
+            uint8_t* to = m_Buffers[index] + (static_cast<size_t>(p.y) * m_Width + static_cast<size_t>(p.x)) * 2;
+            for (int32_t at = 0; at < p.pixels; at += kPiecePixels)
+            {
+                const int32_t n = std::min(kPiecePixels, p.pixels - at);
+                m_Pieces.push_back(Blit::DmaEngine::Piece{ p.src + static_cast<size_t>(at) * 2,
+                                                           to + static_cast<size_t>(at) * 2,
+                                                           static_cast<uint32_t>(n) * 2 });
+            }
+            bytes += static_cast<size_t>(p.pixels) * 2;
+        }
+        // A few pixels are there sooner by the CPU than the copy is set up.
+        if (bytes < kPartsMinBytes)
+        {
+            return false;
+        }
+        return m_Rows.CopyPieces(m_Pieces.data(), static_cast<int32_t>(m_Pieces.size())) !=
+               QuadBlit::RectCopyResult::Refused;
+    }
+
     bool CopyRowsBetween(int32_t from, int32_t to, int32_t y, int32_t rows) override
     {
         if (from < 0 || from >= m_BufferCount || to < 0 || to >= m_BufferCount || y < 0 || rows <= 0 ||
@@ -304,6 +354,9 @@ private:
     // Strips and kept rows into the frame buffers, by DMA where the chip has
     // it (the P4), on a channel of their own.
     Blit::DmaEngine m_Rows{ "frame rows" };
+    // StartPartsCopy's, kept for their memory
+    std::vector<Blit::DmaEngine::Piece> m_Pieces;
+    static constexpr size_t kPartsMinBytes = 4096;
 
     static bool IRAM_ATTR OnFrameBufferComplete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t*, void* ctx)
     {
@@ -352,6 +405,8 @@ private:
     mutable portMUX_TYPE m_CountLock = portMUX_INITIALIZER_UNLOCKED;
     uint64_t m_FramesShown = 0;
     uint64_t m_LastShownUs = 0;
+    // as the chip makes it; 0 when unknown
+    uint32_t m_PixelClockHz = 0;
 };
 
 }  // namespace
