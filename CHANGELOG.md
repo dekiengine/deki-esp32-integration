@@ -84,6 +84,11 @@ alongside one that has them.
   casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ### Fixed
+- **Screenshots survive a bridge that drops characters.** Asked with
+  `DEKI:SCREENSHOT <baud> numbered`, the board sends the frame in numbered,
+  checked lines and then resends the lines the editor asks for again
+  (`DEKI:SCREENSHOT:AGAIN`), still at the fast rate and on the same frame.
+  A CH340 at 921600 baud lost a few characters of every 1024x600 frame.
 - **A WiFi start that failed can be tried again.** Each step of bringing the
   stack up runs once: a second try after one failed (the driver short of
   RAM) created the default station interface again, which asserts and

@@ -23,6 +23,19 @@ namespace DekiEsp32
 /// on a board built with DEKI_RGB565_BIG_ENDIAN), as last presented: the
 /// request is answered from a per-frame update, before the frame is drawn.
 ///
+/// `DEKI:SCREENSHOT <baud> numbered` asks for numbered lines, for a bridge
+/// that drops a character now and then at a fast rate (a CH340 at 921600):
+///
+///     DEKI:SCREENSHOT:BEGIN <width> <height> <format> <bytes> numbered
+///     ~<index>:<72 bytes, base64>:<check>
+///     DEKI:SCREENSHOT:END <crc32>
+///
+/// where the check is the low 16 bits of the CRC-32 of the line's bytes begun
+/// from its index, 4 hex digits. The board then stays at that rate, the game
+/// still paused, and answers `DEKI:SCREENSHOT:AGAIN <index> <index> ...` with
+/// those lines and the END line again, until `DEKI:SCREENSHOT:DONE` or three
+/// quiet seconds.
+///
 /// Two more requests, for measuring a game on the hardware:
 ///
 ///     DEKI:STATS          -> DEKI:STATS fps=.. frameMs=.. updateMs=.. renderMs=..

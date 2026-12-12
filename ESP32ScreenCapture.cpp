@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <cstdint>
@@ -111,6 +112,8 @@ bool s_LineTooLong = false;
 int s_ScreenshotWait = 0;
 // The rate the screenshot waited for is to be sent at, 0 for the console's.
 uint32_t s_ScreenshotBaud = 0;
+// Whether the screenshot waited for is to be sent in numbered lines.
+bool s_ScreenshotNumbered = false;
 
 // Sends what was written. The USB Serial/JTAG console sends a packet when its
 // 64-byte FIFO fills or is flushed, and a flush made while the packet before
@@ -158,7 +161,163 @@ bool SetConsoleRate(uint32_t baud)
 #endif
 }
 
-void SendFrame(uint32_t baud)
+// One byte from the console, or -1 when none is waiting: from the USB
+// Serial/JTAG FIFO or stdin, whichever this console reads (see above).
+int ReadConsoleByte()
+{
+#if defined(DEKI_CAPTURE_USB_SERIAL_JTAG)
+    if (usb_serial_jtag_ll_rxfifo_data_available())
+    {
+        uint8_t c = 0;
+        if (usb_serial_jtag_ll_read_rxfifo(&c, 1) == 1)
+        {
+            return c;
+        }
+    }
+#endif
+#if defined(DEKI_CAPTURE_STDIN)
+    static bool s_NonBlocking = false;
+    if (!s_NonBlocking)
+    {
+        const int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
+        s_NonBlocking = true;
+    }
+    char c = 0;
+    if (read(STDIN_FILENO, &c, 1) == 1)
+    {
+        return static_cast<unsigned char>(c);
+    }
+#endif
+    return -1;
+}
+
+// The frame goes in lines of 72 bytes.
+constexpr size_t kFrameLineBytes = 72;
+
+// Line `index` of the frame: its bytes in base64, marked with a '~' (the
+// console turns a newline byte into CR LF, so the bytes cannot be sent as
+// they are, and a log line another task writes in between is told apart).
+// A numbered line is `~<index>:<base64>:<check>`, the check the low 16 bits
+// of the CRC-32 of its bytes begun from the index: the editor puts it in its
+// place, and tells one a character went missing from.
+void SendFrameLine(const uint8_t* frame, size_t bytes, size_t index, bool numbered)
+{
+    static const char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const size_t at = index * kFrameLineBytes;
+    const uint8_t* b = frame + at;
+    const size_t n = std::min(bytes - at, kFrameLineBytes);
+    char line[128];
+    size_t out = 0;
+    line[out++] = '~';
+    if (numbered)
+    {
+        out += static_cast<size_t>(std::snprintf(line + out, sizeof(line) - out, "%u:", static_cast<unsigned>(index)));
+    }
+    for (size_t i = 0; i < n; i += 3)
+    {
+        const uint32_t b0 = b[i];
+        const uint32_t b1 = (i + 1 < n) ? b[i + 1] : 0;
+        const uint32_t b2 = (i + 2 < n) ? b[i + 2] : 0;
+        const uint32_t v = (b0 << 16) | (b1 << 8) | b2;
+        line[out++] = kAlphabet[(v >> 18) & 63];
+        line[out++] = kAlphabet[(v >> 12) & 63];
+        line[out++] = (i + 1 < n) ? kAlphabet[(v >> 6) & 63] : '=';
+        line[out++] = (i + 2 < n) ? kAlphabet[v & 63] : '=';
+    }
+    if (numbered)
+    {
+        const uint32_t check = esp_rom_crc32_le(static_cast<uint32_t>(index), b, static_cast<uint32_t>(n)) & 0xFFFFu;
+        out += static_cast<size_t>(
+            std::snprintf(line + out, sizeof(line) - out, ":%04x", static_cast<unsigned>(check)));
+    }
+    line[out++] = '\n';
+    std::fwrite(line, 1, out, stdout);
+}
+
+// After a numbered frame, the lines the editor asks for again: a bridge such
+// as the CH340 drops a character now and then at 921600 baud. Each
+// `DEKI:SCREENSHOT:AGAIN <index> <index> ...` is answered with those lines
+// and the end line again, until `DEKI:SCREENSHOT:DONE` or three quiet
+// seconds. The game still waits, so the lines are of the same frame.
+void SendLinesAgain(const uint8_t* frame, size_t bytes, uint32_t crc)
+{
+    static constexpr char kAgain[] = "DEKI:SCREENSHOT:AGAIN";
+    static constexpr char kDone[] = "DEKI:SCREENSHOT:DONE";
+    constexpr int64_t kQuietUs = 3000000;
+    const size_t lines = (bytes + kFrameLineBytes - 1) / kFrameLineBytes;
+    char request[160];
+    size_t length = 0;
+    bool tooLong = false;
+    int64_t now = esp_timer_get_time();
+    int64_t quietUntil = now + kQuietUs;
+    int64_t yieldedUs = now;
+    while (now < quietUntil)
+    {
+        const int c = ReadConsoleByte();
+        now = esp_timer_get_time();
+        if (c < 0)
+        {
+            // a moment for the idle task now and then, as while sending
+            if (now - yieldedUs > 200000)
+            {
+                Deki::Time::Delay(1);
+                yieldedUs = esp_timer_get_time();
+            }
+            continue;
+        }
+        if (c != '\n' && c != '\r')
+        {
+            if (length < sizeof(request))
+            {
+                request[length++] = static_cast<char>(c);
+            }
+            else
+            {
+                tooLong = true;
+            }
+            continue;
+        }
+        const std::string_view line(request, tooLong ? 0 : length);
+        length = 0;
+        tooLong = false;
+        if (line == kDone)
+        {
+            return;
+        }
+        if (line.substr(0, sizeof(kAgain) - 1) != kAgain)
+        {
+            continue;
+        }
+        // the numbers after the name; one out of range is passed over
+        size_t index = 0;
+        size_t digits = 0;
+        for (size_t i = sizeof(kAgain) - 1; i <= line.size(); ++i)
+        {
+            const char d = i < line.size() ? line[i] : ' ';
+            if (d >= '0' && d <= '9')
+            {
+                if (++digits <= 7)
+                {
+                    index = index * 10u + static_cast<size_t>(d - '0');
+                }
+                continue;
+            }
+            if (digits > 0 && digits <= 7 && index < lines)
+            {
+                SendFrameLine(frame, bytes, index, true);
+            }
+            index = 0;
+            digits = 0;
+        }
+        std::printf("DEKI:SCREENSHOT:END %08x\n", static_cast<unsigned>(crc));
+        Flush();
+        now = esp_timer_get_time();
+        quietUntil = now + kQuietUs;
+    }
+}
+
+void SendFrame(uint32_t baud, bool numbered)
 {
     const Deki::Engine& engine = Deki::Engine::GetInstance();
     const uint8_t* frame = engine.GetFrameBuffer();
@@ -192,17 +351,12 @@ void SendFrame(uint32_t baud)
 #endif
 
     // A newline first: the request can arrive in the middle of a log line.
-    std::printf("\nDEKI:SCREENSHOT:BEGIN %d %d %s %u\n", static_cast<int>(width), static_cast<int>(height),
-                FormatName(format), static_cast<unsigned>(bytes));
+    std::printf("\nDEKI:SCREENSHOT:BEGIN %d %d %s %u%s\n", static_cast<int>(width), static_cast<int>(height),
+                FormatName(format), static_cast<unsigned>(bytes), numbered ? " numbered" : "");
 
-    // Base64, 96 characters (72 bytes) a line: the console turns a newline
-    // byte into CR LF, so the bytes cannot be sent as they are. Each line is
-    // marked with a '~', so a log line another task writes in between is
-    // told apart.
-    static const char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    char line[100];
     int64_t yieldedUs = esp_timer_get_time();
-    for (size_t at = 0; at < bytes; at += 72)
+    const size_t lines = (bytes + kFrameLineBytes - 1) / kFrameLineBytes;
+    for (size_t index = 0; index < lines; ++index)
     {
         // A big frame holds this core for many seconds: a moment for its
         // idle task now and then keeps the task watchdog from printing into
@@ -212,26 +366,15 @@ void SendFrame(uint32_t baud)
             Deki::Time::Delay(1);
             yieldedUs = esp_timer_get_time();
         }
-        const size_t n = (bytes - at < 72) ? bytes - at : 72;
-        size_t out = 0;
-        line[out++] = '~';
-        for (size_t i = 0; i < n; i += 3)
-        {
-            const uint32_t b0 = frame[at + i];
-            const uint32_t b1 = (i + 1 < n) ? frame[at + i + 1] : 0;
-            const uint32_t b2 = (i + 2 < n) ? frame[at + i + 2] : 0;
-            const uint32_t v = (b0 << 16) | (b1 << 8) | b2;
-            line[out++] = kAlphabet[(v >> 18) & 63];
-            line[out++] = kAlphabet[(v >> 12) & 63];
-            line[out++] = (i + 1 < n) ? kAlphabet[(v >> 6) & 63] : '=';
-            line[out++] = (i + 2 < n) ? kAlphabet[v & 63] : '=';
-        }
-        line[out++] = '\n';
-        std::fwrite(line, 1, out, stdout);
+        SendFrameLine(frame, bytes, index, numbered);
     }
 
     std::printf("DEKI:SCREENSHOT:END %08x\n", static_cast<unsigned>(crc));
     Flush();
+    if (numbered)
+    {
+        SendLinesAgain(frame, bytes, crc);
+    }
     if (moved)
     {
         SetConsoleRate(CONFIG_ESP_CONSOLE_UART_BAUDRATE);
@@ -843,9 +986,12 @@ void Feed(char c)
             (s_LineLength == kRequestLength || s_Line[kRequestLength] == ' '))
         {
             const uint32_t baud = NumberAfter(kRequestLength);
+            // "DEKI:SCREENSHOT 921600 numbered": an editor that asks again
+            // for the lines that came damaged
+            const bool numbered = std::string_view(s_Line, s_LineLength).find(" numbered") != std::string_view::npos;
             if (Deki::Engine::GetInstance().GetFrameBuffer())
             {
-                SendFrame(baud);
+                SendFrame(baud, numbered);
                 RestartCount();
             }
             else
@@ -855,6 +1001,7 @@ void Feed(char c)
                 DekiRendering::DekiRenderSystem::RequestFrameCapture();
                 s_ScreenshotWait = 3;
                 s_ScreenshotBaud = baud;
+                s_ScreenshotNumbered = numbered;
             }
         }
         else if (LineIs(kStatsRequest, kStatsRequestLength))
@@ -944,7 +1091,7 @@ void Poll(uint32_t)
     {
         s_ScreenshotWait = 0;
         // reports an error if there is still no frame
-        SendFrame(s_ScreenshotBaud);
+        SendFrame(s_ScreenshotBaud, s_ScreenshotNumbered);
         RestartCount();
     }
 }
@@ -956,35 +1103,10 @@ void ReadRequests()
 #if defined(DEKI_FRAME_DEBUG)
     CheckFrameSend();
 #endif
-#if defined(DEKI_CAPTURE_USB_SERIAL_JTAG)
-    while (usb_serial_jtag_ll_rxfifo_data_available())
+    for (int c = ReadConsoleByte(); c >= 0; c = ReadConsoleByte())
     {
-        uint8_t c = 0;
-        if (usb_serial_jtag_ll_read_rxfifo(&c, 1) != 1)
-        {
-            break;
-        }
         Feed(static_cast<char>(c));
     }
-#endif
-#if defined(DEKI_CAPTURE_STDIN)
-    static bool s_NonBlocking = false;
-    if (!s_NonBlocking)
-    {
-        const int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
-        fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
-        s_NonBlocking = true;
-    }
-    char buffer[32];
-    ssize_t n = 0;
-    while ((n = read(STDIN_FILENO, buffer, sizeof(buffer))) > 0)
-    {
-        for (ssize_t i = 0; i < n; ++i)
-        {
-            Feed(buffer[i]);
-        }
-    }
-#endif
 }
 
 }  // namespace
