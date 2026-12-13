@@ -47,7 +47,7 @@ window.addEventListener('load', function () {
 <body>
 <div class="deki-bar">
   <a class="deki-brand" href="https://dekiengine.com/" aria-label="Deki">
-    <!-- The Deki icon and wordmark, as on the site (hugo-dekiengine/layouts/partials/deki-logo.html),
+    <!-- The Deki icon and wordmark, as on the site (deki-web/layouts/partials/deki-logo.html),
          from deki-brand's icon/deki-icon.svg and logo/deki-wordmark-on-dark.svg. It stays still:
          every link here loads a whole page. -->
     <svg class="deki-icon" aria-hidden="true" focusable="false" viewBox="6 4 94 94"><g><path d="M20 16 L44 34 L68 34 L92 16 L92 94 L20 94 Z M14 10 L38 28 L44 34 L20 16 Z M38 28 L62 28 L68 34 L44 34 Z M62 28 L86 10 L92 16 L68 34 Z M92 16 L92 94 L86 88 L86 10 Z M92 94 L20 94 L14 88 L86 88 Z M14 88 L14 10 L20 16 L20 94 Z" fill="#2B85C4" stroke="#2B85C4" stroke-width="6" stroke-linejoin="round"/><path d="M14 10 L38 28 H62 L86 10 V88 H14 Z" fill="#3BC3FF" stroke="#3BC3FF" stroke-width="6" stroke-linejoin="round"/><path d="M26 40 H74 Q78 40 78 44 V72 Q78 76 74 76 H26 Q22 76 22 72 V44 Q22 40 26 40 Z" fill="#0A0B0D"/><path d="M34 48 h8 v16 h-8 Z M58 48 h8 v16 h-8 Z" fill="#3BC3FF" fill-rule="evenodd"/></g></svg>
@@ -83,7 +83,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.50.1</span>
+   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.60.0</span>
    </div>
    <div id="projectbrief">Deki package reference</div>
   </td>
@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <img src="deki-esp32-integration.png" alt=""/>
 </div>
     <p>ESP32 memory, filesystem, serial, and SD card providers</p>
-<p>Repository: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · Latest release: 0.50.0 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-wifi/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
+<p>Repository: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · Latest release: 0.60.0 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-wifi/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
 <p>Install with <span class="tt">DekiEditor --packages-add deki-esp32-integration &lt;project&gt;</span>, or from the Package Manager. The engine's own components and C++ API are in the <a href="https://dekiengine.github.io/docs/">Deki docs</a>.</p>
 <p>Shown in the editor as <b>ESP32 Integration</b>.</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -233,11 +233,57 @@ ESP32SerialSetup</h2>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><span class="tt">baudRate</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">115200</span>  </td><td class="markdownTableBodyNone">9600 to 921600  </td><td class="markdownTableBodyNone">Serial baud rate  </td></tr>
 </table>
+<h1 class="doxsection"><a class="anchor" id="project-settings"></a>
+Project settings</h1>
+<h2 class="doxsection"><a class="anchor" id="s-esp32-settings"></a>
+ESP32 settings</h2>
+<p>Project settings section <span class="tt">ESP32</span> (ESP32ProjectSettings).</p>
+<p>Category: Settings · Type: <span class="tt">DekiEsp32::ESP32ProjectSettings</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Property  </th><th class="markdownTableHeadNone">Type  </th><th class="markdownTableHeadNone">Default  </th><th class="markdownTableHeadNone">Constraints  </th><th class="markdownTableHeadNone">Description  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">drawOnBothCores</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">Draw on both cores, on a chip that has two free for it (the ESP32-P4): large pictures and whole strips are split between them, which suits a game that redraws most of the screen every frame. Off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. Hardware Fades works on frames drawn by one core, so a game made of fading pictures is usually faster with this off. The boot log says which a board uses.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">hardwareFades</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">Let the chip's pixel accelerator (the ESP32-P4's PPA) draw pictures that are partly see-through: a fade costs about a fifth of what the processor takes. The pixels are the same to within one step of a colour. It keeps two of the chip's three 2D-DMA send channels and one of its two receive channels; turn it off if your own code needs them. Needs 8 MB of PSRAM or more.  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">hardwareFadeMemoryMB</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">6</span>  </td><td class="markdownTableBodyNone">0 to 64  </td><td class="markdownTableBodyNone">PSRAM the hardware fades may use, in megabytes, for the copies of pictures that fade in a colour or have see-through parts of their own (never more than a fifth of the PSRAM). A picture with no room for its copy is faded by the processor. 0 keeps hardware fades to plain pictures.  </td></tr>
+</table>
 <h1 class="doxsection"><a class="anchor" id="changelog"></a>
 Changelog</h1>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.50.0</h2>
+0.60.0</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Added</h2>
+<ul>
+<li><b>WiFi without waiting, and the time from the internet.</b> The ESP-IDF driver joins and searches in the background, tells a wrong password from a network out of range, joins a dropped network again, and sets the clock over SNTP once connected. The same on a board whose WiFi is a coprocessor (the ESP32-P4 with an ESP32-C6).</li>
+<li><b>An SD card on the ESP32-P4's own slot.</b> A card on the P4's fixed SDMMC pins (CLK 43, CMD 44, D0 39) is mounted on the chip's first slot, leaving the second to a board's Wi-Fi chip. SDMMC cards get the chip's pull-ups on every board, for those without their own.</li>
+<li><b>An "ESP32" section in Project Settings.</b> <em>Draw On Both Cores</em> (on by default, as before): off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. <em>Hardware Fades</em> (on) and <em>Hardware Fade Memory MB</em> (6) switch the ESP32-P4's blender, below, and say how much PSRAM its copies may take. The boot log says what a board uses: <span class="tt">[ESP32] Drawing on one core; hardware fades on (6144 KB for
+  copies)</span>. A board package can give its own values in its platform's <span class="tt">settings/packages/deki-esp32-hal</span>. In code, <span class="tt">DekiEsp32::ReadDrawingChoices</span>.</li>
+<li><b>On the ESP32-P4 the chip's pixel accelerator (PPA) draws see-through pictures.</b> A picture that fades, or has see-through parts of its own, is blended by the hardware at about 16 ns a pixel where the processor takes 80 to 100, so a room fading in or out keeps the screen's rate on one core. It works on frames drawn by one core (turn <em>Draw On Both Cores</em> off for a game made of fades), and is used when the board has 8 MB of PSRAM or more, of which up to 6 MB (a fifth at most) holds the copies the blender reads. The package drives the blender itself (<span class="tt">blit/P4PpaFast.c</span>, 17 µs a call against the IDF driver's 85), and for that keeps two of the chip's three 2D-DMA send channels and one of its two receive channels for as long as the game runs: a game using the 2D-DMA for something of its own has one send and one receive channel left. Needs the <span class="tt">esp_driver_ppa</span> component, which the package now asks for.</li>
+<li><b><span class="tt">DEKI:SAMPLE &lt;microseconds&gt;</span>: where the processor is.</b> For twelve seconds the board notes, 2500 times a second, the instruction the game's task is at and the one it returns to, then sends those noted in frames that took at least that long (<span class="tt">DEKI:SAMPLES kept= total= slowFrames=
+  frames= periodUs=</span>, a <span class="tt">DEKI:SAMPLE &lt;address&gt; &lt;returns to&gt; &lt;count&gt;</span> line each, <span class="tt">DEKI:SAMPLES:END</span>). The editor's <span class="tt">device_code_profile</span> names the functions. It sees what no timer was put around, and costs the frames it measures about one percent.</li>
+<li><b><span class="tt">DEKI:PROFILE &lt;microseconds&gt;</span></b> measures only the frames that took at least that long. The report says how long the frames took (<span class="tt">seen= averageMs= worstMs= slowerThanMs=</span>), the game's counters (<span class="tt">DEKI:PROFILE:COUNT</span>), and the slowest frames with what cost the most in each (<span class="tt">DEKI:PROFILE:SLOW</span>, <span class="tt">DEKI:PROFILE:SLOWPART</span>).</li>
+<li><b><span class="tt">DEKI:STATS</span> says the worst frame and what the player saw.</b> <span class="tt">worstFrameMs</span> (the longest frame of the second), <span class="tt">worstWorkMs</span> (the most any frame spent updating and drawing) and <span class="tt">shownFps</span> (frames the panel put up, where the display counts them). The frame held up by sending the reply is no longer counted, so asking every second no longer shows as a slow frame every second.</li>
+<li><b>The Frame Debugger over the serial console.</b> A development build (<span class="tt">build_firmware</span> with <span class="tt">development</span>, now passed to the firmware as <span class="tt">DEKI_DEVELOPMENT</span>) answers <span class="tt">DEKI:FRAME [&lt;baud&gt;]</span>. It draws its next frame whole, sends it step by step as it draws, and pauses until <span class="tt">DEKI:FRAME:CONTINUE</span>. A UART console moves to the rate asked for while sending, then back. <span class="tt">ESP32ScreenCapture.h</span> has the protocol. Requests are now read on every pass of the main loop, so a paused game still answers.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+Changed</h2>
+<ul>
+<li><b>On the ESP32-P4, parts of rows reach the DSI panel's frame buffers by DMA</b> as whole rows did: many runs of pixels as one transfer (<span class="tt">DmaEngine::CopyPieces</span>). Fewer than 4 KB stay on the CPU. On a 1024x600 demo drawn by one core, frames over 20 ms went from 1.1% to 0.7%.</li>
+<li><b>TLS 1.3 beside 1.2.</b> Every build turns on mbedTLS's TLS 1.3 (<span class="tt">CONFIG_MBEDTLS_SSL_PROTO_TLS1_3</span>), which ESP-IDF leaves off, so https reaches a server that takes only TLS 1.3. The client offers both and the server picks. A board's own <span class="tt">sdkconfig</span> lines can turn it off.</li>
+<li>Code moved off C idioms, with no change in behaviour: <span class="tt">[[maybe_unused]]</span> in place of <span class="tt">(void)x</span>, <span class="tt">()</span> in place of <span class="tt">(void)</span> in parameter lists, named casts in place of C casts, <span class="tt">constexpr</span> in place of <span class="tt">#define</span> constants.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+Fixed</h2>
+<ul>
+<li><b>Screenshots survive a bridge that drops characters.</b> Asked with <span class="tt">DEKI:SCREENSHOT &lt;baud&gt; numbered</span>, the board sends the frame in numbered, checked lines and then resends the lines the editor asks for again (<span class="tt">DEKI:SCREENSHOT:AGAIN</span>), still at the fast rate and on the same frame. A CH340 at 921600 baud lost a few characters of every 1024x600 frame.</li>
+<li><b>A WiFi start that failed can be tried again.</b> Each step of bringing the stack up runs once: a second try after one failed (the driver short of RAM) created the default station interface again, which asserts and restarts the board. A failed <span class="tt">esp_wifi_init</span> logs the internal RAM free.</li>
+<li><b>A tall DMA copy on the ESP32-P4 no longer stalls the frame.</b> Its descriptors needed kilobytes of internal RAM. With WiFi on there were none, and each such copy failed, wrote three error lines to the serial port (40 ms at 115200 baud) and freed the descriptors the smaller copies used. Copies of up to 160 rows keep theirs in internal RAM, about 5 KB at most; taller ones keep theirs in PSRAM. A length that found no memory is not asked for again.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
+0.50.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Added</h2>
 <ul>
 <li>ESP32-P4 builds (<span class="tt">idfTarget</span> <span class="tt">esp32p4</span>), with ESP-IDF 6.1; run on the Elecrow CrowPanel Advanced 9" (chip revision 1.3). Its PSRAM runs at 200 MHz (&lt;tt&gt;psramMode&lt;/tt&gt; does not
@@ -280,7 +326,7 @@ Added</h2>
   voltage for the program's life, such as the P4's DSI PHY supply (channel 3
   at 2.5 V). On a chip without them it fails, saying so.
 
-@subsection autotoc_md2 Fixed
+@subsection autotoc_md6 Fixed
 - WiFi: a scan before any &lt;tt&gt;Connect&lt;/tt&gt; always failed (WiFi was only started by
   &lt;tt&gt;Connect&lt;/tt&gt;); it starts WiFi itself now. Starting WiFi no longer connects on
   its own unless &lt;tt&gt;Connect&lt;/tt&gt; asked, a &lt;tt&gt;Connect&lt;/tt&gt; after a scan connects, and
@@ -291,66 +337,17 @@ Added</h2>
   on the ESP32-P4 and ESP32-S3) the requests were read only from the chip's
   own USB port; now the UART is read too.
 
-@subsection autotoc_md3 Changed
+@subsection autotoc_md7 Changed
 - &lt;tt&gt;minEngine&lt;/tt&gt; 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps
   this package's previous version.
 - On chips without &lt;tt&gt;ext0&lt;/tt&gt; wake-up (the P4), light sleep wakes on the wake
   GPIO's level through ESP-IDF's GPIO wake-up. Other chips are unchanged.
 
-@subsection autotoc_md4 0.40.0
-
-@subsection autotoc_md5 Added
-- &lt;tt&gt;DEKI:PROFILE&lt;/tt&gt; also reports each object in the scene, most expensive first:
-  a &lt;tt&gt;DEKI:PROFILE:OBJECT&lt;/tt&gt; line with its path, type, sorting order, its share
-  of finding what changed, of making and drawing its pixels, how many times it
-  was drawn and why (new, changed, still, overPin), per frame; the first 64,
-  then &lt;tt&gt;DEKI:PROFILE:OBJECTS&lt;/tt&gt; with how many there were.
-
-@subsection autotoc_md6 Changed
-- &lt;tt&gt;minEngine&lt;/tt&gt; 0.40.0: built against engine 0.40.0. A build of this package
-  from before does not load and is rebuilt.
-- Builds keep the WiFi driver's code in flash (&lt;tt&gt;CONFIG_ESP_WIFI_IRAM_OPT=n&lt;/tt&gt;,
-  &lt;tt&gt;CONFIG_ESP_WIFI_RX_IRAM_OPT=n&lt;/tt&gt;): 18.5 KB more internal RAM for the game,
-  the display and the radio's own buffers, whether WiFi is on or not.
-  Measured on a T-Deck Plus: 1 MB downloads over a phone hotspot averaged
-  140 KB/s against 149 KB/s (the ranges overlap), and frames cost the same
-  while WiFi was busy. A board that wants the driver's code in internal RAM
-  again sets both to &lt;tt&gt;y&lt;/tt&gt; in its platform's &lt;tt&gt;sdkconfig&lt;/tt&gt; list, which comes
-  last. Existing projects get it on their next build: the builder regenerates
-  a stale &lt;tt&gt;sdkconfig&lt;/tt&gt; when its defaults change.
-- Builds also keep the radio's PHY code and libc's locks in flash
-  (&lt;tt&gt;CONFIG_ESP_PHY_IRAM_OPT=n&lt;/tt&gt;, &lt;tt&gt;CONFIG_LIBC_LOCKS_PLACE_IN_IRAM=n&lt;/tt&gt;): 1 KB
-  more internal RAM. Frames on a T-Deck Plus cost the same (19.7 ms against
-  19.6 on a farm map, 32.9 against 32.9 with 16 sprites walking). The heap's
-  functions stay in internal RAM: in flash they cost about 5.5 ms a frame.
-- ESP32-S3 builds have a 32 KB instruction cache
-  (&lt;tt&gt;CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y&lt;/tt&gt;; ESP-IDF's default is 16 KB). A
-  frame runs more code than 16 KB holds, and how often it missed depended on
-  where a build placed the code: the same scene moved by a millisecond
-  between unrelated builds. Measured on a T-Deck Plus with a scrolling farm:
-  19.0 to 16.9 ms a frame, 21.9 to 18.5 ms with 4 sprites walking, 30.6 to
-  26.0 ms with 16, and builds within 0.2 ms of each other. It takes 16 KB of
-  internal RAM; a board that needs it back sets
-  &lt;tt&gt;CONFIG_ESP32S3_INSTRUCTION_CACHE_16KB=y&lt;/tt&gt; in its &lt;tt&gt;sdkconfig&lt;/tt&gt; list.
-- Boards with PSRAM keep the static data ESP-IDF's libraries allow there in
-  PSRAM (&lt;tt&gt;CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y&lt;/tt&gt;): 14.4 KB of WiFi,
-  lwIP and network tables in a T-Deck build, which only WiFi touches.
-- Allocations through &lt;tt&gt;operator new&lt;/tt&gt;, &lt;tt&gt;std::vector&lt;/tt&gt; and &lt;tt&gt;std::string&lt;/tt&gt; go to
-  PSRAM once DMA-capable internal RAM, not all internal RAM, is down to
-  16 KB. An ESP32-S3's RTC fast memory (about 8 KB) is internal but no
-  driver's DMA reaches it, so the old count let a scene's objects leave
-  drivers almost nothing. With these three changes, a T-Deck Plus running the
-  farm in whole frames keeps 14.9 KB of DMA-capable RAM free (largest block
-  13.8 KB), room for an SD card and audio started mid-game.
-
-@subsection autotoc_md7 Fixed
-- Choosing ESP-IDF in the New Platform dialog no longer crashes the panel: the package now takes the editor's ImGui context.
-
 Earlier releases: &lt;a href="<a href="https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md">https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md</a>" &gt;CHANGELOG.md&lt;/a&gt;.
 
 &lt;hr&gt;
 
-Generated from the package's reflection data (engine 0.50.1). Property names are the keys used in scene files. Renames keep an alias (&lt;a href="<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md</a>" &gt;compatibility</li>
+Generated from the package's reflection data (engine 0.60.0). Property names are the keys used in scene files. Renames keep an alias (&lt;a href="<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md</a>" &gt;compatibility</li>
 </ul>
 <p>). </p>
 </div></div><!-- PageDoc -->
