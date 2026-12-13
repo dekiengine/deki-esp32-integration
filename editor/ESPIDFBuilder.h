@@ -66,6 +66,8 @@ public:
         return GetBuildDirectory(projectPath) + "/gamedata";
     }
     std::string GetFrameworkId() const override { return "espidf"; }
+    // The deepest seen: ESP-IDF's mbedtls, under build/esp-idf/mbedtls/mbedtls/tf-psa-crypto/core/CMakeFiles/...
+    size_t LongestBuildPath(const std::string& projectPath) const override { return projectPath.size() + 236; }
     std::vector<std::string> ValidatePlatform(const PlatformConfig& config) const override;
     std::string GetBuildDirectory(const std::string& projectPath) const override;
 
