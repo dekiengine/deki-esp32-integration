@@ -1,10 +1,13 @@
 #include "ESP32ScreenCapture.h"
 
+#include "ScriptedTouch.h"
+
 #if defined(ESP32)
 
 #include <deki/Engine.h>
 #include <deki/Scene.h>
 #include <deki/Time.h>
+#include <deki/providers/IInputSystem.h>
 #include <deki/providers/Memory.h>
 #include <deki/assets/AssetManager.h>
 #include <deki/reflection/ComponentRegistry.h>
@@ -73,6 +76,8 @@ constexpr size_t kSampleRequestLength = sizeof(kSampleRequest) - 1;
 constexpr size_t kMemoryRequestLength = sizeof(kMemoryRequest) - 1;
 constexpr char kSceneRequest[] = "DEKI:SCENE ";
 constexpr size_t kSceneRequestLength = sizeof(kSceneRequest) - 1;
+constexpr char kTouchRequest[] = "DEKI:TOUCH ";
+constexpr size_t kTouchRequestLength = sizeof(kTouchRequest) - 1;
 constexpr char kFrameRequest[] = "DEKI:FRAME";
 constexpr size_t kFrameRequestLength = sizeof(kFrameRequest) - 1;
 constexpr char kFrameContinueRequest[] = "DEKI:FRAME:CONTINUE";
@@ -707,6 +712,25 @@ void OpenScene(const std::string& guid)
     Flush();
 }
 
+ScriptedTouch s_Touch;
+
+// Plays a tap or a drag, from the next frame on.
+void StartTouch(const std::string& numbers)
+{
+    ScriptedTouch::Plan plan;
+    if (!Deki::Engine::GetInstance().GetInputSystem() || !ScriptedTouch::Read(numbers.c_str(), plan))
+    {
+        std::printf("\nDEKI:TOUCH:ERROR %s\n",
+                    Deki::Engine::GetInstance().GetInputSystem() ? "two points are needed: x y to_x to_y"
+                                                                 : "this game takes no touches");
+        Flush();
+        return;
+    }
+    s_Touch.Start(plan);
+    std::printf("\nDEKI:TOUCH:OK %u\n", static_cast<unsigned>(ScriptedTouch::Lasts(plan)));
+    Flush();
+}
+
 uint64_t MicrosNow()
 {
     return static_cast<uint64_t>(esp_timer_get_time());
@@ -1064,6 +1088,11 @@ void Feed(char c)
             OpenScene(std::string(s_Line + kSceneRequestLength, s_LineLength - kSceneRequestLength));
             RestartCount();
         }
+        else if (!s_LineTooLong && s_LineLength > kTouchRequestLength &&
+                 std::memcmp(s_Line, kTouchRequest, kTouchRequestLength) == 0)
+        {
+            StartTouch(std::string(s_Line + kTouchRequestLength, s_LineLength - kTouchRequestLength));
+        }
         s_LineLength = 0;
         s_LineTooLong = false;
         return;
@@ -1086,6 +1115,17 @@ void Poll(uint32_t)
     if (s_Sampling)
     {
         SampleFrame();
+    }
+    if (s_Touch.IsPlaying())
+    {
+        s_Touch.Step(static_cast<uint64_t>(esp_timer_get_time() / 1000),
+                     [](int32_t x, int32_t y, bool down, bool move, bool up)
+                     {
+                         if (Deki::IInputSystem* input = Deki::Engine::GetInstance().GetInputSystem())
+                         {
+                             input->DispatchPointer(x, y, down, move, up);
+                         }
+                     });
     }
     if (s_ScreenshotWait > 0 && (Deki::Engine::GetInstance().GetFrameBuffer() || --s_ScreenshotWait == 0))
     {

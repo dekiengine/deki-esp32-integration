@@ -11,6 +11,14 @@ alongside one that has them.
 ## Unreleased
 
 ### Added
+- **The editor can touch a board's screen.** A board answers the editor's new
+  `device_touch` tool: a tap or a drag is played as if a finger did it, so
+  a screen can be tried, and its scrolling measured, from the computer.
+- **A camera on the ESP32-P4** (`ESP32CameraSetup`, deki-camera): a MIPI-CSI
+  sensor's pictures in RGB565, 1024x600 at 30 a second, made by the chip's
+  own picture processor. It knows the SC2336 sensor, and follows the light
+  and its colour by itself. Needs the `esp_driver_cam` and `esp_driver_isp`
+  components, which the package now asks for.
 - **WiFi without waiting, and the time from the internet.** The ESP-IDF
   driver joins and searches in the background, tells a wrong password from a
   network out of range, joins a dropped network again, and sets the clock over
@@ -70,6 +78,9 @@ alongside one that has them.
   now read on every pass of the main loop, so a paused game still answers.
 
 ### Changed
+- **The same failed allocation is said once, then every 30 seconds with a
+  count.** Printing it takes the serial port some 30 ms, in which the screen
+  stood still: WiFi short of memory made a game stutter.
 - **On the ESP32-P4, parts of rows reach the DSI panel's frame buffers by
   DMA** as whole rows did: many runs of pixels as one transfer
   (`DmaEngine::CopyPieces`). Fewer than 4 KB stay on the CPU. On a
@@ -84,6 +95,11 @@ alongside one that has them.
   casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ### Fixed
+- **WiFi on a second chip keeps the memory its packets need.** On a board
+  with esp_hosted (the ESP32-P4 with an ESP32-C6), a game's small
+  allocations now leave 48 KB of internal RAM free, not 16. Each packet
+  takes 1.5 KB of it: a game of many objects left too little, and a long
+  answer from a server never arrived. What no longer fits goes to PSRAM.
 - **Screenshots survive a bridge that drops characters.** Asked with
   `DEKI:SCREENSHOT <baud> numbered`, the board sends the frame in numbered,
   checked lines and then resends the lines the editor asks for again

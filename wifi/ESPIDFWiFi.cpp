@@ -76,10 +76,11 @@ WiFiStatus FailureOf(uint8_t reason)
     case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
     case WIFI_REASON_HANDSHAKE_TIMEOUT:
     case WIFI_REASON_MIC_FAILURE:
-        return WiFiStatus::WrongPassword;
-    case WIFI_REASON_NO_AP_FOUND:
+    // It is there, but not for what was given: no password, for one that has one
     case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
     case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+        return WiFiStatus::WrongPassword;
+    case WIFI_REASON_NO_AP_FOUND:
     case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
         return WiFiStatus::NotFound;
     default:

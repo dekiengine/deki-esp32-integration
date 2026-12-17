@@ -4,6 +4,7 @@
 #include "esp_heap_caps.h"
 #include "esp_rom_sys.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "soc/soc_caps.h"
 #endif
 
@@ -18,8 +19,34 @@ namespace
 // aborts on some of these (a FreeRTOS lock it cannot create), and the abort
 // alone does not say that memory ran out, or which memory. Printed with the
 // ROM's printf: logging could itself allocate.
+//
+// Printing takes the serial port some 30 ms, in which a game that goes on
+// (WiFi asks again for a packet's buffer) shows no frame: the same failure is
+// said again only after a while, with how many there were. One that has not
+// been said is always said.
+constexpr int64_t kSameFailureEveryUs = 30 * 1000 * 1000;
+
 void OnAllocationFailed(size_t size, uint32_t caps, const char* functionName)
 {
+    static size_t s_Size = 0;
+    static uint32_t s_Caps = 0;
+    static int64_t s_SaidAt = 0;
+    static uint32_t s_Unsaid = 0;
+    const int64_t now = esp_timer_get_time();
+    if (s_SaidAt != 0 && size == s_Size && caps == s_Caps && now - s_SaidAt < kSameFailureEveryUs)
+    {
+        s_Unsaid = s_Unsaid + 1;
+        return;
+    }
+    if (s_Unsaid > 0)
+    {
+        esp_rom_printf("Deki: %u more allocations of %u bytes (caps 0x%x) failed since.\n",
+                       static_cast<unsigned>(s_Unsaid), static_cast<unsigned>(s_Size), static_cast<unsigned>(s_Caps));
+    }
+    s_Size = size;
+    s_Caps = caps;
+    s_SaidAt = now;
+    s_Unsaid = 0;
     multi_heap_info_t internal = {};
     heap_caps_get_info(&internal, MALLOC_CAP_INTERNAL);
     multi_heap_info_t dma = {};
@@ -146,7 +173,17 @@ size_t ESP32MemoryProvider::GetAvailable(Memory::Region region) const
 // memory. Counted in DMA-capable memory, not all internal RAM: an ESP32-S3's
 // RTC fast memory (about 8 KB) is internal but no driver's DMA can use it, so
 // "16 KB internal free" could leave 1.3 KB for SD transfers and audio.
+//
+// WiFi on a second chip (esp_hosted) takes every packet from this memory, 1.5 KB
+// each and many at once when a server answers, besides its tasks and queues.
+// With 16 KB left those took most of it, packets were dropped and a long answer
+// never arrived. SPIRAM_MALLOC_RESERVE_INTERNAL does not help: malloc may use
+// that reserve too.
+#if CONFIG_ESP_HOSTED
+static constexpr size_t kRawInternalHeadroom = 48 * 1024;
+#else
 static constexpr size_t kRawInternalHeadroom = 16 * 1024;
+#endif
 
 void* ESP32MemoryProvider::AllocateRaw(size_t size)
 {

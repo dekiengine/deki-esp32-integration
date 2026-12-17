@@ -1,0 +1,145 @@
+// The register values in kSetup are Espressif's, from esp_cam_sensor
+// (sensors/sc2336/private_include/sc2336_mipi_2lane_24Minput_1024x600_raw8_30fps.h),
+// Copyright 2025 Espressif Systems (Shanghai) CO LTD, Apache License 2.0. The
+// sensor's maker publishes no description of most of them.
+
+#include "Sc2336.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace DekiEsp32::Sc2336
+{
+
+namespace
+{
+struct Register
+{
+    uint16_t address;
+    uint8_t value;
+};
+
+// clang-format off
+constexpr Register kSetup[] = {
+    { 0x0103, 0x01 }, { 0x0100, 0x00 }, { 0x36E9, 0x80 }, { 0x37F9, 0x80 }, { 0x301F, 0xC7 }, { 0x3031, 0x08 },
+    { 0x3037, 0x00 }, { 0x3106, 0x05 }, { 0x3200, 0x01 }, { 0x3201, 0xB4 }, { 0x3202, 0x00 }, { 0x3203, 0xF0 },
+    { 0x3204, 0x05 }, { 0x3205, 0xD3 }, { 0x3206, 0x03 }, { 0x3207, 0x4F }, { 0x3208, 0x04 }, { 0x3209, 0x00 },
+    { 0x320A, 0x02 }, { 0x320B, 0x58 }, { 0x320C, 0x09 }, { 0x320D, 0x60 }, { 0x320E, 0x03 }, { 0x320F, 0xE8 },
+    { 0x3210, 0x00 }, { 0x3211, 0x10 }, { 0x3212, 0x00 }, { 0x3213, 0x04 }, { 0x3248, 0x04 }, { 0x3249, 0x0B },
+    { 0x3253, 0x08 }, { 0x3301, 0x09 }, { 0x3302, 0xFF }, { 0x3303, 0x10 }, { 0x3306, 0x60 }, { 0x3307, 0x02 },
+    { 0x330A, 0x01 }, { 0x330B, 0x10 }, { 0x330C, 0x16 }, { 0x330D, 0xFF }, { 0x3318, 0x02 }, { 0x3321, 0x0A },
+    { 0x3327, 0x0E }, { 0x332B, 0x12 }, { 0x3333, 0x10 }, { 0x3334, 0x40 }, { 0x335E, 0x06 }, { 0x335F, 0x0A },
+    { 0x3364, 0x1F }, { 0x337C, 0x02 }, { 0x337D, 0x0E }, { 0x3390, 0x09 }, { 0x3391, 0x0F }, { 0x3392, 0x1F },
+    { 0x3393, 0x20 }, { 0x3394, 0x20 }, { 0x3395, 0xFF }, { 0x33A2, 0x04 }, { 0x33B1, 0x80 }, { 0x33B2, 0x68 },
+    { 0x33B3, 0x42 }, { 0x33F9, 0x78 }, { 0x33FB, 0xD8 }, { 0x33FC, 0x0F }, { 0x33FD, 0x1F }, { 0x349F, 0x03 },
+    { 0x34A6, 0x0F }, { 0x34A7, 0x1F }, { 0x34A8, 0x42 }, { 0x34A9, 0x06 }, { 0x34AA, 0x01 }, { 0x34AB, 0x28 },
+    { 0x34AC, 0x01 }, { 0x34AD, 0x90 }, { 0x3630, 0xF4 }, { 0x3633, 0x22 }, { 0x3639, 0xF4 }, { 0x363C, 0x47 },
+    { 0x3670, 0x09 }, { 0x3674, 0xF4 }, { 0x3675, 0xFB }, { 0x3676, 0xED }, { 0x367C, 0x09 }, { 0x367D, 0x0F },
+    { 0x3690, 0x22 }, { 0x3691, 0x22 }, { 0x3692, 0x22 }, { 0x3698, 0x89 }, { 0x3699, 0x96 }, { 0x369A, 0xD0 },
+    { 0x369B, 0xD0 }, { 0x369C, 0x09 }, { 0x369D, 0x0F }, { 0x36A2, 0x09 }, { 0x36A3, 0x0F }, { 0x36A4, 0x1F },
+    { 0x36D0, 0x01 }, { 0x36EA, 0x08 }, { 0x36EB, 0x0A }, { 0x36EC, 0x1A }, { 0x36ED, 0x18 }, { 0x3722, 0xE1 },
+    { 0x3724, 0x41 }, { 0x3725, 0xC1 }, { 0x3728, 0x20 }, { 0x37FA, 0x08 }, { 0x37FB, 0x32 }, { 0x37FC, 0x11 },
+    { 0x37FD, 0x37 }, { 0x3900, 0x0D }, { 0x3905, 0x98 }, { 0x391B, 0x81 }, { 0x391C, 0x10 }, { 0x3933, 0x81 },
+    { 0x3934, 0xC5 }, { 0x3940, 0x68 }, { 0x3941, 0x00 }, { 0x3942, 0x01 }, { 0x3943, 0xC6 }, { 0x3952, 0x02 },
+    { 0x3953, 0x0F }, { 0x3E01, 0x37 }, { 0x3E02, 0xE0 }, { 0x3E08, 0x1F }, { 0x3E1B, 0x14 }, { 0x4509, 0x38 },
+    { 0x4819, 0x05 }, { 0x481B, 0x03 }, { 0x481D, 0x0A }, { 0x481F, 0x02 }, { 0x4821, 0x08 }, { 0x4823, 0x03 },
+    { 0x4825, 0x02 }, { 0x4827, 0x03 }, { 0x4829, 0x04 }, { 0x5799, 0x06 }, { 0x5AE0, 0xFE }, { 0x5AE1, 0x40 },
+    { 0x5AE2, 0x30 }, { 0x5AE3, 0x28 }, { 0x5AE4, 0x20 }, { 0x5AE5, 0x30 }, { 0x5AE6, 0x28 }, { 0x5AE7, 0x20 },
+    { 0x5AE8, 0x3C }, { 0x5AE9, 0x30 }, { 0x5AEA, 0x28 }, { 0x5AEB, 0x3C }, { 0x5AEC, 0x30 }, { 0x5AED, 0x28 },
+    { 0x5AEE, 0xFE }, { 0x5AEF, 0x40 }, { 0x5AF4, 0x30 }, { 0x5AF5, 0x28 }, { 0x5AF6, 0x20 }, { 0x5AF7, 0x30 },
+    { 0x5AF8, 0x28 }, { 0x5AF9, 0x20 }, { 0x5AFA, 0x3C }, { 0x5AFB, 0x30 }, { 0x5AFC, 0x28 }, { 0x5AFD, 0x3C },
+    { 0x5AFE, 0x30 }, { 0x5AFF, 0x28 }, { 0x36E9, 0x53 }, { 0x37F9, 0x53 },
+};
+// clang-format on
+
+constexpr uint16_t kIdHigh = 0x3107;
+constexpr uint16_t kId = 0xCB3A;
+constexpr uint16_t kSending = 0x0100;
+constexpr uint16_t kLinesHigh = 0x3E00;
+constexpr uint16_t kLinesMiddle = 0x3E01;
+constexpr uint16_t kLinesLow = 0x3E02;
+constexpr uint16_t kCoarseDigitalGain = 0x3E06;
+constexpr uint16_t kFineDigitalGain = 0x3E07;
+constexpr uint16_t kAnalogGain = 0x3E09;
+
+bool Write(DekiI2c::IDekiI2C& bus, uint16_t address, uint8_t value)
+{
+    const std::array<uint8_t, 3> bytes{ static_cast<uint8_t>(address >> 8), static_cast<uint8_t>(address), value };
+    return bus.WriteRaw(kAddress, bytes.data(), bytes.size());
+}
+}  // namespace
+
+bool IsThere(DekiI2c::IDekiI2C& bus)
+{
+    if (!bus.Probe(kAddress))
+    {
+        return false;
+    }
+    constexpr std::array<uint8_t, 2> kWhere{ kIdHigh >> 8, kIdHigh & 0xFF };
+    std::array<uint8_t, 2> id{};
+    return bus.WriteRead(kAddress, kWhere.data(), kWhere.size(), id.data(), id.size()) && (id[0] << 8 | id[1]) == kId;
+}
+
+bool Configure(DekiI2c::IDekiI2C& bus)
+{
+    return std::ranges::all_of(kSetup, [&bus](const Register& r) { return Write(bus, r.address, r.value); });
+}
+
+bool SetSending(DekiI2c::IDekiI2C& bus, bool sending)
+{
+    return Write(bus, kSending, sending ? 1 : 0);
+}
+
+Exposure ExposureFor(float brightness)
+{
+    // A hundredth of a second, at a thousand lines in a thirtieth
+    constexpr float kFlicker = 300.0f;
+    constexpr float kMostFlickers = 3.0f;
+    const float wanted = std::clamp(brightness, kLeast, kMost);
+    if (wanted < kFlicker)
+    {
+        // Bright enough for daylight, which does not flicker
+        return { .lines = static_cast<int>(wanted) };
+    }
+    const float lines = kFlicker * std::min(kMostFlickers, std::floor(wanted / kFlicker));
+    float gain = wanted / lines;
+    // Each doubles the one before it
+    constexpr std::array<uint8_t, 6> kAnalog{ 0x00, 0x08, 0x09, 0x0B, 0x0F, 0x1F };
+    size_t step = 0;
+    while (gain >= 2.0f && step + 1 < kAnalog.size())
+    {
+        gain /= 2.0f;
+        ++step;
+    }
+    return { .lines = static_cast<int>(lines),
+             .analogGain = kAnalog[step],
+             .fineGain = static_cast<uint8_t>(std::clamp(gain * 128.0f, 128.0f, 252.0f)) };
+}
+
+float NextBrightness(float average, float bright)
+{
+    constexpr float kWanted = 0.40f;
+    constexpr float kMostBright = 0.85f;
+    constexpr float kNear = 0.15f;
+    constexpr float kDark = 0.02f;
+    float step = std::min(kWanted / std::max(average, kDark), kMostBright / std::max(bright, kDark));
+    if (bright > 0.97f)
+    {
+        // How much brighter than white it was does not show
+        step = std::min(step, 0.5f);
+    }
+    return std::abs(step - 1.0f) <= kNear ? 1.0f : std::clamp(step, 0.3f, 3.0f);
+}
+
+bool SetExposure(DekiI2c::IDekiI2C& bus, const Exposure& exposure)
+{
+    const int lines = std::clamp(exposure.lines, 1, kMostLines);
+    // In sixteenths of a line
+    return Write(bus, kLinesHigh, static_cast<uint8_t>(lines >> 12)) &&
+           Write(bus, kLinesMiddle, static_cast<uint8_t>(lines >> 4)) &&
+           Write(bus, kLinesLow, static_cast<uint8_t>(lines << 4)) && Write(bus, kCoarseDigitalGain, 0) &&
+           Write(bus, kFineDigitalGain, exposure.fineGain) && Write(bus, kAnalogGain, exposure.analogGain);
+}
+
+}  // namespace DekiEsp32::Sc2336

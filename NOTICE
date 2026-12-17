@@ -14,3 +14,9 @@ esp_lcd_qemu_rgb (https://github.com/espressif/idf-extra-components)
   Copyright (c) 2023 Espressif Systems (Shanghai) CO LTD
   The register layout of QEMU's virtual RGB panel, which ESP32QemuDisplay
   drives with its own code; no source of the component is included.
+
+esp_cam_sensor (https://github.com/espressif/esp-video-components)
+  License: Apache License 2.0
+  Copyright (c) 2025 Espressif Systems (Shanghai) CO LTD
+  The register values that set an SC2336 camera to 1024x600 at 30 pictures a
+  second, in camera/Sc2336.cpp.

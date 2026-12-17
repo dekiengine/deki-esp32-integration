@@ -56,6 +56,10 @@ namespace DekiEsp32
 ///                            editor's device_code_profile names the functions.)
 ///     DEKI:SCENE <guid>   -> DEKI:SCENE:OK <guid>, having opened that scene asset
 ///                            as the game's scene, or DEKI:SCENE:ERROR ...
+///     DEKI:TOUCH <x> <y> <to x> <to y> <ms> <times>
+///                         -> DEKI:TOUCH:OK <how long it takes, ms>, and a
+///                            finger that is not there taps or drags
+///                            (ScriptedTouch.h), or DEKI:TOUCH:ERROR ...
 ///
 /// The game pauses while the frame is sent (about a second for 320x240), and
 /// that time is not counted as a frame: nothing timed jumps ahead.

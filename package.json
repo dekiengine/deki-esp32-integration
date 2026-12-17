@@ -133,6 +133,18 @@
       ]
     },
     {
+      "id": "camera",
+      "displayName": "MIPI-CSI camera (ESP32-P4)",
+      "buildDefine": "DEKI_FEATURE_ESP32_CAMERA",
+      "defaultEnabled": true,
+      "componentTypes": [
+        "ESP32CameraSetup"
+      ],
+      "requires": [
+        "deki-camera"
+      ]
+    },
+    {
       "id": "http",
       "displayName": "HTTPS client (ESP-IDF)",
       "buildDefine": "DEKI_FEATURE_ESP32_HTTP",
@@ -149,6 +161,8 @@
       "esp_hal_usb",
       "esp_driver_i2c",
       "esp_driver_i2s",
+      "esp_driver_cam",
+      "esp_driver_isp",
       "esp_driver_spi",
       "esp_lcd",
       "esp_driver_ledc",
