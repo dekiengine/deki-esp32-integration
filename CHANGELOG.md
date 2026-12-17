@@ -95,6 +95,10 @@ alongside one that has them.
   casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ### Fixed
+- **LilyGO boards build again.** The screenshot code set a UART console's
+  rate back also on a board whose console is on USB, where that setting does
+  not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an
+  error since 0.60.0.
 - **WiFi on a second chip keeps the memory its packets need.** On a board
   with esp_hosted (the ESP32-P4 with an ESP32-C6), a game's small
   allocations now leave 48 KB of internal RAM free, not 16. Each packet
