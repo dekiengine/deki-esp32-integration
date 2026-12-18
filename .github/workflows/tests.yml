@@ -21,3 +21,6 @@ jobs:
     uses: dekiengine/deki-editor/.github/workflows/package-tests.yml@master
     with:
       package: deki-esp32-integration
+      # A new project's firmware with this commit in it: a board whose console
+      # is on USB, and one whose console is on a UART.
+      boards: lilygo_t_deck_plus elecrow_crowpanel_advanced_9_p4
