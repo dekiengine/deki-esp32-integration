@@ -2,6 +2,7 @@
 #include <utility>
 #include <cstdlib>
 #include "ESPIDFToolchain.h"
+#include "ESPIDFEnvironment.h"
 #include <deki-editor/BuildLoad.h>
 #include <deki-editor/SafeNames.h>
 #include <deki-editor/EditorPaths.h>
@@ -202,26 +203,76 @@ std::string ESPIDFToolchain::GetStatus() const
     return "ESP-IDF not installed";
 }
 
-void ESPIDFToolchain::PrepareForBuild(BuildOutputCallback outputCallback, const std::string& buildDir)
+namespace
 {
-    try
-    {
-        fs::path appDescObj = fs::path(buildDir) / "build" / "esp-idf" / "esp_app_format" / "CMakeFiles" /
-                              "__idf_esp_app_format.dir" / "esp_app_desc.c.obj";
 
-        if (fs::exists(appDescObj))
-        {
-            fs::remove(appDescObj);
-            if (outputCallback)
-            {
-                outputCallback("Deleted esp_app_desc.c.obj to refresh compile timestamp", false);
-            }
-        }
-    }
-    catch (const std::exception&)
+// The compiler cache (ccache), which ESP-IDF's idf.py turns on, serves a file
+// compiled before in another project too when these are set: it then looks at
+// the project's own paths as relative ones, and not at the directory the
+// compiler ran in. Without them a second project for the same board compiled
+// all of ESP-IDF and the engine again. Messages keep their full paths. A user
+// who set a base directory knows better, and keeps it.
+std::vector<std::pair<std::string, std::string>> CompilerCacheVariables(const std::string& workDir)
+{
+    if (const char* own = std::getenv("CCACHE_BASEDIR"); own && *own)
     {
+        return {};
     }
+    // The project: three levels up from generated/build/<platform>.
+    const fs::path project = fs::path(workDir).parent_path().parent_path().parent_path();
+    if (!project.is_absolute() || project == project.root_path())
+    {
+        return {};
+    }
+    return { { "CCACHE_BASEDIR", fs::path(project).make_preferred().string() },
+             { "CCACHE_NOHASHDIR", "1" },
+             { "CCACHE_ABSSTDERR", "1" },
+             // Takes the headers a source read from the compile itself, where
+             // it otherwise runs the preprocessor once more for every source
+             // it does not know yet.
+             { "CCACHE_DEPEND", "1" } };
 }
+
+// "[12/340] Building ...": ninja is at work, so ESP-IDF's environment was right.
+bool IsBuildStep(const std::string& line)
+{
+    return line.size() > 4 && line[0] == '[' && line[1] >= '0' && line[1] <= '9' &&
+           line.find('/') != std::string::npos && line.find('/') < line.find(']');
+}
+
+#ifdef _WIN32
+std::string Utf8FromWide(const std::wstring& wide)
+{
+    const int n =
+        ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<size_t>(n), '\0');
+    ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+std::string Utf8FromAnsi(const std::string& ansi)
+{
+    const int n = ::MultiByteToWideChar(CP_ACP, 0, ansi.data(), static_cast<int>(ansi.size()), nullptr, 0);
+    std::wstring wide(static_cast<size_t>(n), L'\0');
+    ::MultiByteToWideChar(CP_ACP, 0, ansi.data(), static_cast<int>(ansi.size()), wide.data(), n);
+    return Utf8FromWide(wide);
+}
+
+// False when the text has a character this Windows' code page does not.
+bool AnsiFromUtf8(const std::string& utf8, std::string& ansi)
+{
+    const int n = ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    std::wstring wide(static_cast<size_t>(n), L'\0');
+    ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), n);
+    const int m =
+        ::WideCharToMultiByte(CP_ACP, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    ansi.assign(static_cast<size_t>(m), '\0');
+    ::WideCharToMultiByte(CP_ACP, 0, wide.data(), static_cast<int>(wide.size()), ansi.data(), m, nullptr, nullptr);
+    return Utf8FromAnsi(ansi) == utf8;
+}
+#endif
+
+}  // namespace
 
 // ============================================================================
 // ExecuteIDF
@@ -233,9 +284,6 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
                                 BuildOutputCallback outputCallback, const ESPIDFExecContext& ctx)
 {
     std::string idfPath = GetIDFPath();
-
-    std::string logEnabled = ctx.enableLogging ? "1" : "";
-    std::string internalLogEnabled = ctx.enableInternalLogging ? "1" : "";
 
     // Forward slashes: the generated CMake reads this as $ENV{DEKI_ENGINE_PATH}
     // inside idf_component_register(SRCS ...), and ESP-IDF 6 re-parses those
@@ -332,8 +380,10 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
         }
     }
 
-    childEnv.emplace_back("DEKI_LOG_ENABLED", logEnabled);
-    childEnv.emplace_back("DEKI_LOG_INTERNAL_ENABLED", internalLogEnabled);
+    for (auto& variable : CompilerCacheVariables(workDir))
+    {
+        childEnv.push_back(std::move(variable));
+    }
 
     if (ctx.hasPlatformConfig && ctx.platformConfig)
     {
@@ -392,6 +442,11 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     // export.bat by its full path, not by name after a cd: with
     // NoDefaultCurrentDirectoryInExePath set, cmd refuses to run anything
     // from the working directory ("export.bat is not recognised").
+    //
+    // export.bat runs only when its answer from last time no longer holds
+    // (ESPIDFEnvironment.h). When it does run, `set` writes down what it made
+    // of the environment, for the next build.
+    //
     // /S: with this many quoted segments cmd otherwise strips the wrong pair
     // and reports "the filename, directory name, or volume label syntax is
     // incorrect". /S makes it take everything between the outermost quotes
@@ -403,9 +458,6 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     std::string idfPathNative = idfPath;
     std::replace(idfPathNative.begin(), idfPathNative.end(), '/', '\\');
 
-    std::string fullCommand = "cmd /s /c \"cd /d \"" + idfPathNative + "\" && call \"" + idfPathNative +
-                              "\\export.bat\" && cd /d \"" + workDir + "\" && " + command + "\"";
-
     // The environment block: the editor's own, less MSYSTEM, with PATH and
     // childEnv applied. MSYSTEM goes because export.bat refuses to run when it
     // sees it, taking it to mean an MSYS shell, not CMD: every child of an
@@ -413,6 +465,9 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     // shell would fail every firmware build with "This .bat file is for
     // Windows CMD.EXE shell only", though the child really is CMD.
     std::vector<std::pair<std::string, std::string>> environment;
+    // Before the editor's environment is read: it puts the number of compilers
+    // to run at once in there.
+    DekiEditor::PrepareBuildJobs();
     if (LPCH block = ::GetEnvironmentStringsA())
     {
         for (const char* entry = block; *entry; entry += std::strlen(entry) + 1)
@@ -492,6 +547,60 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     {
         setVariable(name, value);
     }
+    // Compared and kept in UTF-8; the block below is in Windows' code page.
+    const fs::path environmentFile = fs::path(GetDekiEditorDir()) / "esp-idf-environment.json";
+    const fs::path exportedFile =
+        fs::path(GetDekiEditorDir()) / ("esp-idf-environment." + std::to_string(::GetCurrentProcessId()) + ".set");
+    IdfVariables beforeExport;
+    for (const auto& [name, value] : environment)
+    {
+        beforeExport.emplace_back(Utf8FromAnsi(name), Utf8FromAnsi(value));
+    }
+    const std::string idfPathUtf8 = Utf8FromAnsi(idfPath);
+    IdfVariables exported;
+    bool environmentKept = IdfEnvironment::Load(environmentFile, idfPathUtf8, beforeExport, exported);
+    for (auto& [name, value] : exported)
+    {
+        std::string ansi;
+        environmentKept = environmentKept && AnsiFromUtf8(value, ansi);
+        value = ansi;
+    }
+    std::string fullCommand;
+    if (environmentKept)
+    {
+        for (const auto& [name, value] : exported)
+        {
+            setVariable(name, value);
+        }
+        fullCommand = "cmd /s /c \"cd /d \"" + workDir + "\" && " + command + "\"";
+    }
+    else
+    {
+        std::error_code ec;
+        fs::remove(exportedFile, ec);
+        // Moved into place once whole, for readExported below. A single &
+        // after `set` and the move: a build must not fail because its
+        // environment could not be written down.
+        fullCommand = "cmd /s /c \"cd /d \"" + idfPathNative + "\" && call \"" + idfPathNative +
+                      "\\export.bat\" && (cmd /u /c set > \"" + exportedFile.string() + ".new\" & move /y \"" +
+                      exportedFile.string() + ".new\" \"" + exportedFile.string() + "\" >nul & cd /d \"" + workDir +
+                      "\" && " + command + ")\"";
+    }
+    // Reads and deletes the file as soon as it is there, not after the build:
+    // it holds the editor's whole environment, which may have secrets in it.
+    bool waitsForExported = !environmentKept;
+    auto readExported = [&]
+    {
+        std::error_code ec;
+        if (!waitsForExported || !fs::exists(exportedFile, ec))
+        {
+            return;
+        }
+        waitsForExported = false;
+        IdfEnvironment::Save(environmentFile, idfPathUtf8, beforeExport, IdfEnvironment::ReadSetOutput(exportedFile));
+        fs::remove(exportedFile, ec);
+    };
+
     // Sorted by name, ignoring case, as CreateProcess expects; each NAME=value
     // ends in a 0, and the block in one more.
     std::sort(environment.begin(), environment.end(),
@@ -533,7 +642,6 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     cmdBuf.push_back('\0');
 
     // Below-normal priority, which idf.py, ninja and the compilers inherit.
-    DekiEditor::PrepareBuildJobs();
     BOOL success = CreateProcessA(nullptr, cmdBuf.data(), nullptr, nullptr, TRUE,
                                   CREATE_NO_WINDOW | DekiEditor::BuildPriorityFlag(), environmentBlock.data(), nullptr,
                                   &si, &pi);
@@ -549,6 +657,7 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     char buffer[4096];
     DWORD bytesRead;
     std::string lineBuffer;
+    bool sawBuildStep = false;
 
     while (true)
     {
@@ -576,6 +685,8 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
                 line.pop_back();
             }
             lineBuffer = lineBuffer.substr(pos + 1);
+            sawBuildStep = sawBuildStep || IsBuildStep(line);
+            readExported();
 
             if (outputCallback && !line.empty())
             {
@@ -604,6 +715,20 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
     CloseHandle(pi.hThread);
     CloseHandle(hReadPipe);
 
+    if (!environmentKept)
+    {
+        // A command that printed nothing after export.bat, or was stopped.
+        readExported();
+        std::error_code ec;
+        fs::remove(fs::path(exportedFile).concat(".new"), ec);
+    }
+    else if (exitCode != 0 && !sawBuildStep && !ctx.cancelRequested)
+    {
+        // Failed before anything was built, which is also what a wrong
+        // environment looks like: the next build asks export.bat again.
+        IdfEnvironment::Forget(environmentFile);
+    }
+
     return static_cast<int>(exitCode);
 }
 
@@ -614,12 +739,11 @@ int ESPIDFToolchain::ExecuteIDF(const std::string& command, const std::string& w
 {
     std::string idfPath = GetIDFPath();
 
-    std::string logEnabled = ctx.enableLogging ? "1" : "";
-    std::string internalLogEnabled = ctx.enableInternalLogging ? "1" : "";
-
     std::string envExports = "export DEKI_ENGINE_PATH=\"" + enginePath + "\" && ";
-    envExports += "export DEKI_LOG_ENABLED=\"" + logEnabled + "\" && ";
-    envExports += "export DEKI_LOG_INTERNAL_ENABLED=\"" + internalLogEnabled + "\" && ";
+    for (const auto& [name, value] : CompilerCacheVariables(workDir))
+    {
+        envExports += "export " + name + "=\"" + value + "\" && ";
+    }
 
     if (ctx.hasPlatformConfig && ctx.platformConfig)
     {

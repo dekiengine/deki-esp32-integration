@@ -17,8 +17,6 @@ struct PlatformConfig;
 /// The builder state ExecuteIDF needs.
 struct ESPIDFExecContext
 {
-    bool enableLogging;
-    bool enableInternalLogging;
     bool hasPlatformConfig;
     const PlatformConfig* platformConfig;
     const std::vector<std::string>* packageDefines;
@@ -52,13 +50,11 @@ public:
     /// The engine version from the project's deki.json.
     std::string ReadEngineVersion(const std::string& projectPath) const;
 
-    /// Runs an idf.py command after sourcing export.bat/export.sh and setting
-    /// the build's environment variables.
+    /// Runs an idf.py command in ESP-IDF's environment (export.bat/export.sh)
+    /// with the build's environment variables. On Windows what export.bat set
+    /// is kept for the next command (ESPIDFEnvironment.h).
     int ExecuteIDF(const std::string& command, const std::string& workDir, const std::string& enginePath,
                    BuildOutputCallback outputCallback, const ESPIDFExecContext& ctx);
-
-    /// Deletes an object file before the build so its timestamp is refreshed.
-    void PrepareForBuild(BuildOutputCallback outputCallback, const std::string& buildDir);
 
 private:
     std::string m_RequiredVersion;

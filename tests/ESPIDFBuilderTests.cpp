@@ -14,10 +14,12 @@
 
 #include <deki-editor/build/PlatformConfig.h>
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using namespace DekiEditor;
 namespace fs = std::filesystem;
@@ -416,4 +418,115 @@ TEST_F(ESPIDFBuildFilesTest, AP4ReachesWifiThroughTheBoardsWifiChipOnlyWhenTheGa
     s3.SetOption("wifiCoprocessor", "esp32c6");
     ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), s3, { "DEKI_PACKAGE_WIFI" }));
     EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "esp_hosted"));
+}
+
+// --- What triggers a rebuild, and what does not ---
+
+TEST_F(ESPIDFBuildFilesTest, GeneratingAgainWithNothingNewWritesNothing)
+{
+    // CMake configures again when one of these is newer than the last time.
+    const PlatformConfig c = Board();
+    const fs::path build = Generate(c).parent_path();
+    const std::vector<fs::path> files = { build / "CMakeLists.txt",
+                                          build / "deki_ldgen.py",
+                                          build / "main" / "CMakeLists.txt",
+                                          build / "main" / "idf_component.yml",
+                                          build / c.id / "sdkconfig.defaults",
+                                          build / c.id / "partitions.csv" };
+    const auto old = fs::file_time_type::clock::now() - std::chrono::hours(1);
+    for (const fs::path& f : files)
+    {
+        ASSERT_TRUE(fs::exists(f)) << f;
+        fs::last_write_time(f, old);
+    }
+    std::vector<fs::file_time_type> before;
+    for (const fs::path& f : files)
+    {
+        before.push_back(fs::last_write_time(f));
+    }
+    Generate(c);
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        EXPECT_EQ(fs::last_write_time(files[i]), before[i]) << files[i];
+    }
+}
+
+TEST_F(ESPIDFBuildFilesTest, SwitchingLoggingChangesTheBuildFiles)
+{
+    // Read from the environment, a switched option compiled nothing again:
+    // CMake looks at the environment only while it configures.
+    const std::string on = "PRIVATE DEKI_LOG_ENABLED)";
+    const std::string trace = "PRIVATE DEKI_LOG_INTERNAL_ENABLED)";
+    auto generated = [&](bool logging, bool internal)
+    {
+        BuildOptions options;
+        options.enableLogging = logging;
+        options.enableInternalLogging = internal;
+        builder.SetBuildOptions(options);
+        return ReadFile(Generate(Board()).parent_path() / "main" / "CMakeLists.txt");
+    };
+
+    std::string s = generated(true, false);
+    EXPECT_TRUE(Contains(s, on));
+    EXPECT_FALSE(Contains(s, trace));
+    s = generated(false, true);
+    EXPECT_FALSE(Contains(s, on));
+    EXPECT_TRUE(Contains(s, trace));
+    EXPECT_FALSE(Contains(s, "ENV{DEKI_LOG"));
+}
+
+TEST_F(ESPIDFBuildFilesTest, TheBuildTimeIsTakenAgainOnlyWhenTheGameWasCompiled)
+{
+    const std::string s = ReadFile(Generate(Board()).parent_path() / "CMakeLists.txt");
+    EXPECT_TRUE(Contains(s, "DEPENDS \"$<TARGET_OBJECTS:__idf_main>\"")) << s;
+    EXPECT_TRUE(Contains(s, "APPEND PROPERTY OBJECT_DEPENDS \"${_deki_compiled}\""));
+}
+
+TEST_F(ESPIDFBuildFilesTest, TheLinkerScriptHelperGoesInBeforeTheProject)
+{
+    const fs::path build = Generate(Board()).parent_path();
+    const std::string s = ReadFile(build / "CMakeLists.txt");
+    const size_t include = s.find("/tools/cmake/project.cmake)");
+    const size_t helper = s.find("${CMAKE_SOURCE_DIR}/deki_ldgen.py");
+    const size_t project = s.find("\nproject(DekiGame)");
+    ASSERT_NE(helper, std::string::npos) << s;
+    EXPECT_LT(include, helper);
+    EXPECT_LT(helper, project);
+    EXPECT_TRUE(Contains(ReadFile(build / "deki_ldgen.py"), "runpy.run_path(script"));
+}
+
+TEST_F(ESPIDFBuildFilesTest, TheStandardLibraryIsCompiledOnceForTheGame)
+{
+    const std::string s = ReadFile(Generate(Board()).parent_path() / "main" / "CMakeLists.txt");
+    EXPECT_TRUE(Contains(s, "target_precompile_headers(deki_std PRIVATE")) << s;
+    // Not with a compiler that may fail to load it, and not with an editor
+    // that cannot tell.
+    const size_t asked = s.find("if(COMMAND deki_precompiled_header_works");
+    ASSERT_NE(asked, std::string::npos);
+    EXPECT_LT(asked, s.find("if(_deki_pch_works)"));
+    EXPECT_LT(s.find("if(_deki_pch_works)"), s.find("add_library(deki_std"));
+    // The compiler uses a precompiled header only when nothing comes before it.
+    EXPECT_TRUE(Contains(s, "target_compile_options(${COMPONENT_LIB} BEFORE PRIVATE"));
+    // Nor does it say which sources read one, so a new header must be named as
+    // a reason to compile them again, after the last source was added.
+    const size_t depends = s.find("OBJECT_DEPENDS \"${DEKI_STD_HEADER}.gch\"");
+    ASSERT_NE(depends, std::string::npos);
+    EXPECT_EQ(s.find("target_sources(", depends), std::string::npos);
+}
+
+TEST_F(ESPIDFBuildFilesTest, AGameThatShowsItsBuildTimeIsNotAnsweredFromTheCompilerCache)
+{
+    const std::string overlook = "time_macros";
+    auto generated = [&] { return ReadFile(Generate(Board()).parent_path() / "main" / "CMakeLists.txt"); };
+    EXPECT_TRUE(Contains(generated(), overlook));
+
+    fs::create_directories(m_Project / "src" / "ui");
+    std::ofstream(m_Project / "src" / "ui" / "About.h") << "inline const char* kBuilt = __DATE__;\n";
+    EXPECT_FALSE(Contains(generated(), overlook));
+
+    // Editor code is not part of the firmware.
+    fs::remove(m_Project / "src" / "ui" / "About.h");
+    fs::create_directories(m_Project / "packages" / "some" / "editor");
+    std::ofstream(m_Project / "packages" / "some" / "editor" / "About.cpp") << "__TIME__";
+    EXPECT_TRUE(Contains(generated(), overlook));
 }

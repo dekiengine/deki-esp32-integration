@@ -15,6 +15,7 @@
 #include <deki-editor/EditorSettings.h>
 #include <deki-editor/build/PlatformConfig.h>
 #include "ESPIDFInstaller.h"
+#include "LdgenHelper.h"
 #include "ESPIDFToolchainDefinition.h"
 #include <deki-editor/SerialPorts.h>
 #include <deki/FileImage.h>
@@ -179,12 +180,7 @@ std::string ESPIDFBuilder::GetToolchainStatus() const
 
 ESPIDFExecContext ESPIDFBuilder::MakeExecContext()
 {
-    return { m_BuildOptions.enableLogging,
-             m_BuildOptions.enableInternalLogging,
-             m_HasPlatformConfig,
-             &m_PlatformConfig,
-             &m_PackageDefines,
-             m_CancelRequested };
+    return { m_HasPlatformConfig, &m_PlatformConfig, &m_PackageDefines, m_CancelRequested };
 }
 
 // ============================================================================
@@ -491,8 +487,6 @@ void ESPIDFBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback 
         }
     }
 
-    m_Toolchain.PrepareForBuild(outputCallback, buildDir);
-
     {
         ESPIDFInstaller installer;
         // Packages the user installed
@@ -508,6 +502,9 @@ void ESPIDFBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback 
         }
     }
 
+    // Configuring and building in one command when both are due: idf.py alone
+    // takes some seconds to start.
+    std::string buildCommand = "idf.py build";
     if (m_HasPlatformConfig)
     {
         std::string expectedTarget = GetIdfTarget(m_PlatformConfig);
@@ -547,18 +544,7 @@ void ESPIDFBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback 
                     outputCallback("Reconfiguring CMake...", false);
                 }
             }
-
-            int reconfigureCode =
-                m_Toolchain.ExecuteIDF("idf.py reconfigure", buildDir, enginePath, outputCallback, MakeExecContext());
-            if (reconfigureCode != 0)
-            {
-                SetError("CMake reconfigure failed with exit code " + std::to_string(reconfigureCode));
-                if (progressCallback)
-                {
-                    progressCallback(GetProgress());
-                }
-                return;
-            }
+            buildCommand = "idf.py reconfigure build";
         }
         else
         {
@@ -577,7 +563,7 @@ void ESPIDFBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback 
     const bool firmwareExisted = fs::exists(firmware, firmwareEc);
     const auto firmwareBefore = firmwareExisted ? fs::last_write_time(firmware, firmwareEc) : fs::file_time_type::min();
 
-    int exitCode = m_Toolchain.ExecuteIDF("idf.py build", buildDir, enginePath, outputCallback, MakeExecContext());
+    int exitCode = m_Toolchain.ExecuteIDF(buildCommand, buildDir, enginePath, outputCallback, MakeExecContext());
 
     const bool firmwareThere = fs::exists(firmware, firmwareEc);
     const bool firmwareWritten = firmwareThere && fs::last_write_time(firmware, firmwareEc) > firmwareBefore;
@@ -1370,9 +1356,158 @@ bool ESPIDFBuilder::GenerateRootCMakeLists(const std::string& espIdfPath, const 
     file << "# Include ESP-IDF CMake functions\n";
     file << "include($ENV{IDF_PATH}/tools/cmake/project.cmake)\n";
     file << "\n";
+    // ESP-IDF names its linker script generator's command inside this function
+    // of its own. Defining it again leaves the original under the name with
+    // one more underscore, so the helper goes in front of the generator for
+    // that command only, and nothing in ESP-IDF changes. An ESP-IDF without
+    // the function builds as it always did.
+    file << "# The linker script generator runs through a helper that skips work which cannot change its result\n";
+    file << "if(COMMAND __ldgen_create_target)\n"
+            "    function(__ldgen_create_target exe_target)\n"
+            "        idf_build_get_property(_deki_python PYTHON)\n"
+            "        idf_build_set_property(PYTHON \"${_deki_python};${CMAKE_SOURCE_DIR}/"
+         << kLdgenHelperFile
+         << "\")\n"
+            "        ___ldgen_create_target(${exe_target})\n"
+            "        idf_build_set_property(PYTHON \"${_deki_python}\")\n"
+            "    endfunction()\n"
+            "endif()\n";
+    file << "\n";
     file << "project(" << kFirmwareProjectName << ")\n";
+    file << "\n";
+    // esp_app_desc.c holds the date and time of the build. Compiled after the
+    // game's sources, and again whenever one of them was, it says when this
+    // program was built, while a build with nothing new leaves the firmware
+    // as it was. Through a stamp on the compiled sources, not on the game's
+    // library: ESP-IDF's libraries depend on each other in a ring.
+    file << "# The program's build time is taken again whenever something of the game was compiled\n";
+    file << "if(TARGET __idf_esp_app_format AND TARGET __idf_main)\n"
+            "    set(_deki_compiled \"${CMAKE_BINARY_DIR}/deki_compiled.stamp\")\n"
+            "    add_custom_command(OUTPUT \"${_deki_compiled}\"\n"
+            "        COMMAND \"${CMAKE_COMMAND}\" -E touch \"${_deki_compiled}\"\n"
+            "        DEPENDS \"$<TARGET_OBJECTS:__idf_main>\" VERBATIM)\n"
+            "    add_custom_target(deki_compiled DEPENDS \"${_deki_compiled}\")\n"
+            "    idf_component_get_property(_deki_app_format_dir esp_app_format COMPONENT_DIR)\n"
+            "    set_property(SOURCE \"${_deki_app_format_dir}/esp_app_desc.c\" TARGET_DIRECTORY __idf_esp_app_format\n"
+            "        APPEND PROPERTY OBJECT_DEPENDS \"${_deki_compiled}\")\n"
+            "endif()\n";
 
-    return CMakeGen::WriteIfChanged(fs::path(espIdfPath) / "CMakeLists.txt", file.str());
+    return CMakeGen::WriteIfChanged(fs::path(espIdfPath) / kLdgenHelperFile, kLdgenHelperScript) &&
+           CMakeGen::WriteIfChanged(fs::path(espIdfPath) / "CMakeLists.txt", file.str());
+}
+
+// True when any source or header of the game or its packages asks the compiler
+// for the date or time. The compiler cache must then not answer for those.
+static bool NamesTheBuildTime(const std::string& projectPath)
+{
+    for (const char* dir : { "src", "packages" })
+    {
+        std::error_code ec;
+        fs::recursive_directory_iterator it(fs::path(projectPath) / dir, fs::directory_options::skip_permission_denied,
+                                            ec);
+        for (; !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        {
+            const std::string name = it->path().filename().string();
+            if (it->is_directory(ec))
+            {
+                // Not part of the firmware.
+                if (name == "editor" || name == "tests" || name == ".git")
+                {
+                    it.disable_recursion_pending();
+                }
+                continue;
+            }
+            const std::string ext = it->path().extension().string();
+            if (ext != ".cpp" && ext != ".h" && ext != ".hpp" && ext != ".c" && ext != ".inl")
+            {
+                continue;
+            }
+            std::ifstream in(it->path(), std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            for (const char* macro : { "__DATE__", "__TIME__", "__TIMESTAMP__" })
+            {
+                if (text.find(macro) != std::string::npos)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// The standard library headers most sources of the engine, the packages and
+// the game include, compiled once. Reading them was two thirds of the time of
+// an ordinary source. Only the standard library: those headers change with
+// ESP-IDF and nothing else, so no edit makes every source compile again.
+//
+// Made by a target of its own with the game's options, instead of by
+// target_precompile_headers() on the game itself. The compiler takes a
+// precompiled header only as the first thing included, and CMake puts its own
+// after every other -include of the target, which ESP-IDF components add
+// (esp_hosted does). A header that does not match a source's options costs
+// time, never correctness: the compiler reads the same headers as text instead.
+//
+// Only with a compiler that can be trusted to load it. On Windows that leaves
+// out the one for the ESP32, S2 and S3, whose builds failed at random
+// (DekiPrecompiledHeader.cmake in the engine says why). An editor from before
+// that file builds without, as it always did.
+static void EmitPrecompiledHeader(std::ostringstream& file, const std::string& mainPath, bool namesTheBuildTime)
+{
+    // A target needs a source; this one has nothing in it.
+    CMakeGen::WriteIfChanged(fs::path(mainPath) / "deki_std.cpp", "// Compiled for its precompiled header only.\n");
+
+    file << "\n";
+    file << "# =============================================================================\n";
+    file << "# The standard library, compiled once for all C++ sources\n";
+    file << "# =============================================================================\n";
+    file << "include(\"${DEKI_ENGINE_PATH}/cmake/DekiPrecompiledHeader.cmake\" OPTIONAL)\n";
+    file << "set(_deki_pch_works FALSE)\n";
+    file << "if(COMMAND deki_precompiled_header_works AND CMAKE_CXX_COMPILER_ID STREQUAL \"GNU\")\n";
+    file << "    deki_precompiled_header_works(_deki_pch_works)\n";
+    file << "endif()\n";
+    file << "if(_deki_pch_works)\n";
+    file << "add_library(deki_std OBJECT deki_std.cpp)\n";
+    file
+        << "target_include_directories(deki_std PRIVATE \"$<TARGET_PROPERTY:${COMPONENT_LIB},INCLUDE_DIRECTORIES>\")\n";
+    file
+        << "target_compile_definitions(deki_std PRIVATE \"$<TARGET_PROPERTY:${COMPONENT_LIB},COMPILE_DEFINITIONS>\")\n";
+    file << "target_compile_options(deki_std PRIVATE\n"
+            "    \"$<FILTER:$<TARGET_PROPERTY:${COMPONENT_LIB},COMPILE_OPTIONS>,EXCLUDE,-include|[.]h$>\")\n";
+    file << "target_precompile_headers(deki_std PRIVATE";
+    for (const char* header : { "algorithm",     "array",         "atomic",  "cmath",       "cstddef",     "cstdint",
+                                "cstdio",        "cstdlib",       "cstring", "functional",  "limits",      "map",
+                                "memory",        "optional",      "string",  "string_view", "type_traits", "typeindex",
+                                "unordered_map", "unordered_set", "utility", "vector" })
+    {
+        file << " <" << header << ">";
+    }
+    file << ")\n";
+    file << "set(DEKI_STD_HEADER \"${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/deki_std.dir/cmake_pch.hxx\")\n";
+    file << "target_compile_options(${COMPONENT_LIB} BEFORE PRIVATE\n"
+            "    \"$<$<COMPILE_LANGUAGE:CXX>:SHELL:-fpch-preprocess -include \\\"${DEKI_STD_HEADER}\\\">\")\n";
+    file << "add_dependencies(${COMPONENT_LIB} deki_std)\n";
+    // The compiler does not list the precompiled header among what a source
+    // read, so it is named here: a new one compiles the sources again.
+    file << "get_target_property(_deki_cxx_sources ${COMPONENT_LIB} SOURCES)\n";
+    file << "list(FILTER _deki_cxx_sources INCLUDE REGEX \"[.](cpp|cc|cxx)$\")\n";
+    file << "set_property(SOURCE ${_deki_cxx_sources} APPEND PROPERTY OBJECT_DEPENDS \"${DEKI_STD_HEADER}.gch\")\n";
+
+    // The compiler cache leaves a source with a precompiled header alone
+    // unless told it may overlook two things: macros defined differently than
+    // when the header was made (there are none, the options are the same), and
+    // the date and time macros, which a kept file would answer with an old
+    // date. So it is told only for a game that does not use those, and only
+    // for the game's own library.
+    if (!namesTheBuildTime)
+    {
+        file << "get_property(_deki_launcher GLOBAL PROPERTY RULE_LAUNCH_COMPILE)\n";
+        file << "if(_deki_launcher STREQUAL \"ccache\")\n";
+        file << "    set_target_properties(${COMPONENT_LIB} deki_std PROPERTIES RULE_LAUNCH_COMPILE\n";
+        file << "        \"ccache sloppiness=pch_defines,time_macros\")\n";
+        file << "endif()\n";
+    }
+    file << "endif()\n";
 }
 
 bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const std::string& projectPath,
@@ -1543,6 +1678,15 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
                 "    message(FATAL_ERROR \"Stripping regenerates the reflection tables and needs GCC 16.1+: "
                 "set DEKI_GXX16 (variable or environment), or turn stripping off in the Build panel.\")\n"
                 "endif()\n";
+        // The generator's compile through the compiler cache too: most of a
+        // first configure's time. ESP-IDF sends the firmware's own sources
+        // through ccache already, so only the generator is set up here.
+        file << "include(\"${DEKI_ENGINE_PATH}/cmake/DekiCompilerCache.cmake\" OPTIONAL RESULT_VARIABLE "
+                "_deki_cache_module)\n";
+        file << "if(_deki_cache_module)\n";
+        file << "    deki_compiler_cache(\"${DEKI_PROJECT_PATH}\""
+             << (NamesTheBuildTime(projectPath) ? " TIME_MACROS_USED" : "") << " CODEGEN_ONLY)\n";
+        file << "endif()\n";
         file << "include(\"${DEKI_ENGINE_PATH}/cmake/DekiReflectionCodegen.cmake\")\n";
         file << "deki_reflection_codegen(\n";
         file << "    UNIT_PREFIX \"firmware\"\n";
@@ -1636,15 +1780,18 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
         file << "target_compile_definitions(${COMPONENT_LIB} PRIVATE " << define << ")\n";
     }
 
-    // Logging when the build options ask for it (ExecuteIDF sets DEKI_LOG_ENABLED)
-    file << "\nif(DEFINED ENV{DEKI_LOG_ENABLED} AND NOT \"$ENV{DEKI_LOG_ENABLED}\" STREQUAL \"\")\n";
-    file << "    target_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_LOG_ENABLED)\n";
-    file << "endif()\n";
-
-    // Internal logging when asked for (verbose engine diagnostics)
-    file << "\nif(DEFINED ENV{DEKI_LOG_INTERNAL_ENABLED} AND NOT \"$ENV{DEKI_LOG_INTERNAL_ENABLED}\" STREQUAL \"\")\n";
-    file << "    target_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_LOG_INTERNAL_ENABLED)\n";
-    file << "endif()\n";
+    // Logging when the build options ask for it, and the engine's own trace
+    // (verbose diagnostics) when that is asked for. Written into the file, not
+    // read from the environment: CMake does not look at the environment again,
+    // so switching either changed nothing until the next configure.
+    if (m_BuildOptions.enableLogging)
+    {
+        file << "\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_LOG_ENABLED)\n";
+    }
+    if (m_BuildOptions.enableInternalLogging)
+    {
+        file << "\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE DEKI_LOG_INTERNAL_ENABLED)\n";
+    }
 
     // A development build keeps the Frame Debugger, which takes the board's
     // frames over its serial port (ESP32ScreenCapture.h). Written into the
@@ -1663,6 +1810,8 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
         file << "# Inject esp_attr.h to define IRAM_ATTR before engine headers expand DEKI_FAST_ATTR\n";
         file << "target_compile_options(${COMPONENT_LIB} PRIVATE -include esp_attr.h)\n";
     }
+
+    EmitPrecompiledHeader(file, mainPath, NamesTheBuildTime(projectPath));
 
     // The game's data: the file image GenerateBuildFiles packed, flashed into
     // its partition with the firmware (and in flash_args, so QEMU's flash
