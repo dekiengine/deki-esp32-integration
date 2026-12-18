@@ -375,10 +375,15 @@ void SendFrame(uint32_t baud, bool numbered)
     {
         SendLinesAgain(frame, bytes, crc);
     }
+    // Only a UART console has that setting: a board whose console is on USB has none
+#if defined(DEKI_CAPTURE_UART_RATE)
     if (moved)
     {
         SetConsoleRate(CONFIG_ESP_CONSOLE_UART_BAUDRATE);
     }
+#else
+    (void)moved;
+#endif
 
     // Sending took about a second the game did not see go by: without this
     // the next frame is a second long, and everything timed jumps ahead.
@@ -856,10 +861,12 @@ void SendChunk()
 void EndFrameSend()
 {
     DekiRendering::FrameDebug::StreamTo(nullptr, nullptr);
+#if defined(DEKI_CAPTURE_UART_RATE)
     if (s_FrameSend.baud != 0)
     {
         SetConsoleRate(CONFIG_ESP_CONSOLE_UART_BAUDRATE);
     }
+#endif
     s_FrameSend.asked = false;
     s_FrameSend.baud = 0;
     // Sending took a while the game did not see go by.

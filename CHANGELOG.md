@@ -8,6 +8,14 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
+## Unreleased
+
+### Fixed
+- **LilyGO boards build again.** The screenshot code set a UART console's
+  rate back also on a board whose console is on USB, where that setting does
+  not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an
+  error since 0.60.0.
+
 ## 0.60.0
 
 ### Added
