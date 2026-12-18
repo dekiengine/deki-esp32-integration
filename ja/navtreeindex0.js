@@ -7,8 +7,6 @@ var NAVTREEINDEX0 =
 "index.html#autotoc_md3":[4,3],
 "index.html#autotoc_md4":[4,4],
 "index.html#autotoc_md5":[4,5],
-"index.html#autotoc_md6":[4,6],
-"index.html#autotoc_md7":[4,7],
 "index.html#c-esp32ldosetup":[2,0],
 "index.html#c-esp32qemudisplaysetup":[2,1],
 "index.html#c-esp32serialsetup":[2,2],

@@ -83,7 +83,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.60.0</span>
+   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.60.1</span>
    </div>
    <div id="projectbrief">Deki package reference</div>
   </td>
@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <img src="deki-esp32-integration.png" alt=""/>
 </div>
     <p>ESP32 memory, filesystem, serial, and SD card providers</p>
-<p>Repository: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · Latest release: 0.60.0 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-wifi/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
+<p>Repository: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · Latest release: 0.60.1 · Needs engine 0.50.0+ · Requires: <a href="https://dekiengine.github.io/deki-wifi/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/">deki-rendering</a></p>
 <p>Install with <span class="tt">DekiEditor --packages-add deki-esp32-integration &lt;project&gt;</span>, or from the Package Manager. The engine's own components and C++ API are in the <a href="https://dekiengine.github.io/docs/">Deki docs</a>.</p>
 <p>Shown in the editor as <b>ESP32 Integration</b>.</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -252,8 +252,15 @@ ESP32 settings</h2>
 <h1 class="doxsection"><a class="anchor" id="changelog"></a>
 Changelog</h1>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.60.0</h2>
+0.60.1</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Fixed</h2>
+<ul>
+<li><b>LilyGO boards build again.</b> The screenshot code set a UART console's rate back also on a board whose console is on USB, where that setting does not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an error since 0.60.0.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+0.60.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
 Added</h2>
 <ul>
 <li><b>WiFi without waiting, and the time from the internet.</b> The ESP-IDF driver joins and searches in the background, tells a wrong password from a network out of range, joins a dropped network again, and sets the clock over SNTP once connected. The same on a board whose WiFi is a coprocessor (the ESP32-P4 with an ESP32-C6).</li>
@@ -267,89 +274,23 @@ Added</h2>
 <li><b><span class="tt">DEKI:STATS</span> says the worst frame and what the player saw.</b> <span class="tt">worstFrameMs</span> (the longest frame of the second), <span class="tt">worstWorkMs</span> (the most any frame spent updating and drawing) and <span class="tt">shownFps</span> (frames the panel put up, where the display counts them). The frame held up by sending the reply is no longer counted, so asking every second no longer shows as a slow frame every second.</li>
 <li><b>The Frame Debugger over the serial console.</b> A development build (<span class="tt">build_firmware</span> with <span class="tt">development</span>, now passed to the firmware as <span class="tt">DEKI_DEVELOPMENT</span>) answers <span class="tt">DEKI:FRAME [&lt;baud&gt;]</span>. It draws its next frame whole, sends it step by step as it draws, and pauses until <span class="tt">DEKI:FRAME:CONTINUE</span>. A UART console moves to the rate asked for while sending, then back. <span class="tt">ESP32ScreenCapture.h</span> has the protocol. Requests are now read on every pass of the main loop, so a paused game still answers.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
 Changed</h2>
 <ul>
 <li><b>On the ESP32-P4, parts of rows reach the DSI panel's frame buffers by DMA</b> as whole rows did: many runs of pixels as one transfer (<span class="tt">DmaEngine::CopyPieces</span>). Fewer than 4 KB stay on the CPU. On a 1024x600 demo drawn by one core, frames over 20 ms went from 1.1% to 0.7%.</li>
 <li><b>TLS 1.3 beside 1.2.</b> Every build turns on mbedTLS's TLS 1.3 (<span class="tt">CONFIG_MBEDTLS_SSL_PROTO_TLS1_3</span>), which ESP-IDF leaves off, so https reaches a server that takes only TLS 1.3. The client offers both and the server picks. A board's own <span class="tt">sdkconfig</span> lines can turn it off.</li>
 <li>Code moved off C idioms, with no change in behaviour: <span class="tt">[[maybe_unused]]</span> in place of <span class="tt">(void)x</span>, <span class="tt">()</span> in place of <span class="tt">(void)</span> in parameter lists, named casts in place of C casts, <span class="tt">constexpr</span> in place of <span class="tt">#define</span> constants.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Fixed</h2>
 <ul>
 <li><b>Screenshots survive a bridge that drops characters.</b> Asked with <span class="tt">DEKI:SCREENSHOT &lt;baud&gt; numbered</span>, the board sends the frame in numbered, checked lines and then resends the lines the editor asks for again (<span class="tt">DEKI:SCREENSHOT:AGAIN</span>), still at the fast rate and on the same frame. A CH340 at 921600 baud lost a few characters of every 1024x600 frame.</li>
 <li><b>A WiFi start that failed can be tried again.</b> Each step of bringing the stack up runs once: a second try after one failed (the driver short of RAM) created the default station interface again, which asserts and restarts the board. A failed <span class="tt">esp_wifi_init</span> logs the internal RAM free.</li>
 <li><b>A tall DMA copy on the ESP32-P4 no longer stalls the frame.</b> Its descriptors needed kilobytes of internal RAM. With WiFi on there were none, and each such copy failed, wrote three error lines to the serial port (40 ms at 115200 baud) and freed the descriptors the smaller copies used. Copies of up to 160 rows keep theirs in internal RAM, about 5 KB at most; taller ones keep theirs in PSRAM. A length that found no memory is not asked for again.</li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
-0.50.0</h2>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
-Added</h2>
-<ul>
-<li>ESP32-P4 builds (<span class="tt">idfTarget</span> <span class="tt">esp32p4</span>), with ESP-IDF 6.1; run on the Elecrow CrowPanel Advanced 9" (chip revision 1.3). Its PSRAM runs at 200 MHz (&lt;tt&gt;psramMode&lt;/tt&gt; does not
-  apply), &lt;tt&gt;cpuFreqHz&lt;/tt&gt; must be 360 or 400 MHz, and its partition table is at
-  0x9000 with a 16 KB NVS, since its bootloader starts at 0x2000. WiFi
-  goes through the board's WiFi chip (below); there is no Bluetooth or QEMU.
-  See the README's Chips section.
-- The platform editor offers 360 and 400 MHz for a P4 and no PSRAM mode.
-- deki-display's MIPI-DSI panels on ESP-IDF's esp_lcd DSI driver (the P4):
-  commands over DBI, then frames streamed by DMA from up to three frame
-  buffers the driver keeps in PSRAM. A Show takes effect at the end of the
-  refresh going on; the buffers being sent and queued are reported busy. The
-  backlight can be PWM on LEDC (timer 0, channel 0, 11 bits).
-- ESP32-P4: large blits draw their lower rows on the other core
-  (&lt;tt&gt;blit/DualCoreRows.cpp&lt;/tt&gt;, deki-rendering's &lt;tt&gt;RegisterParallelRows&lt;/tt&gt;), from
-  2048 pixels. The farm's 2x sprites went from 9.8 to 6.9 ms; copies, which
-  PSRAM bounds, gained nothing.
-- ESP32-P4: large plain copies by the AXI DMA (&lt;tt&gt;blit/P4DmaCopy.cpp&lt;/tt&gt;,
-  deki-rendering's &lt;tt&gt;RegisterRectCopy&lt;/tt&gt;), one transfer with a descriptor per
-  row. The CPU's cache reads each line in before it overwrites it, so a CPU
-  copy into PSRAM moves three times its size and the DMA twice: a 1.2 MB copy
-  takes 15.9 ms on the CPU, 8.5 by DMA. Over whole rows of the frame the copy
-  goes on while the CPU draws, each blit waiting only for its rows. The
-  farm's map: 16 ms of CPU to 1.3 (setting the transfer up). Uses ESP-IDF's
-  &lt;tt&gt;esp_private&lt;/tt&gt; GDMA API, which its own async memcpy is built on.
-- ESP32-P4: a DSI panel's strips go into its frame buffers by DMA, on a
-  channel of their own (deki-display's &lt;tt&gt;drawInStrips&lt;/tt&gt;). A copy whose rows
-  follow on one another on both sides goes as one block in pieces of 3968
-  bytes rather than a descriptor a row: a strip of 28 rows is set up in half
-  the time.
-- ESP32-P4 with 8 MB of PSRAM or more: the scaled cache holds a quarter of
-  the PSRAM and 256 sizes, so an animated sprite keeps a scaled copy of each
-  of its frames, and a full-screen background scaled up keeps one too
-  (deki-rendering's &lt;tt&gt;SetScaledCacheLimits&lt;/tt&gt;; a copy may take a quarter of the
-  cache). On the Elecrow 9" (32 MB, an 8 MB cache): Tiny Farm in strips 52 to 56.5 fps, a new project's full-screen gradient 42 to 56.4.</li>
-<li>WiFi on a chip without its own (the P4), through the board's WiFi chip over Espressif's <span class="tt">esp_hosted</span> 3.1: a platform names the chip in <span class="tt">wifiCoprocessor</span> and the link's settings in <span class="tt">wifiCoprocessorSdkconfig</span>, and a game that uses deki-wifi gets both. On the Elecrow 9" (ESP32-C6 over
-  4-bit SDIO, its firmware 2.12.3) a scan finds the access points in about
-  2.5 s; the link takes about 114 KB of internal RAM.
-- &lt;tt&gt;ESP32LdoSetup&lt;/tt&gt;: turns on one of the chip's LDO regulators at a set
-  voltage for the program's life, such as the P4's DSI PHY supply (channel 3
-  at 2.5 V). On a chip without them it fails, saying so.
-
-@subsection autotoc_md6 Fixed
-- WiFi: a scan before any &lt;tt&gt;Connect&lt;/tt&gt; always failed (WiFi was only started by
-  &lt;tt&gt;Connect&lt;/tt&gt;); it starts WiFi itself now. Starting WiFi no longer connects on
-  its own unless &lt;tt&gt;Connect&lt;/tt&gt; asked, a &lt;tt&gt;Connect&lt;/tt&gt; after a scan connects, and
-  &lt;tt&gt;Disconnect&lt;/tt&gt; stops the reconnecting.
-- A board wired to the computer through a USB-UART bridge answers the
-  editor's requests (stats, screenshots, profiles, memory) on it. With
-  ESP-IDF's default consoles (the UART, and USB Serial/JTAG as the second, as
-  on the ESP32-P4 and ESP32-S3) the requests were read only from the chip's
-  own USB port; now the UART is read too.
-
-@subsection autotoc_md7 Changed
-- &lt;tt&gt;minEngine&lt;/tt&gt; 0.50.0: uses what is new in engine 0.50.0, so an older editor keeps
-  this package's previous version.
-- On chips without &lt;tt&gt;ext0&lt;/tt&gt; wake-up (the P4), light sleep wakes on the wake
-  GPIO's level through ESP-IDF's GPIO wake-up. Other chips are unchanged.
-
-Earlier releases: &lt;a href="<a href="https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md">https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md</a>" &gt;CHANGELOG.md&lt;/a&gt;.
-
-&lt;hr&gt;
-
-Generated from the package's reflection data (engine 0.60.0). Property names are the keys used in scene files. Renames keep an alias (&lt;a href="<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md</a>" &gt;compatibility</li>
-</ul>
-<p>). </p>
+<p>Earlier releases: <a href="https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md">CHANGELOG.md</a>.</p>
+<hr  />
+<p>Generated from the package's reflection data (engine 0.60.1). Property names are the keys used in scene files. Renames keep an alias (<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">compatibility</a>). </p>
 </div></div><!-- PageDoc -->
 <a href="doxygen_crawl.html"></a>
 </div><!-- contents -->
