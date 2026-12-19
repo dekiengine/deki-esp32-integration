@@ -78,6 +78,10 @@ alongside one that has them.
   now read on every pass of the main loop, so a paused game still answers.
 
 ### Changed
+- **Pixels drawn beside a DMA copy on the ESP32-P4 are no longer lost.** The
+  cache lines a copy starts and ends in are written back whole before they
+  are dropped; a round button could show with a piece cut off. The rule is
+  now in `blit/DmaCacheSync.h` and tested off the chip.
 - **Builds and flashes are faster.** Building with nothing new, or with only
   an asset changed, no longer makes the program again; an edited source costs
   its own compile and the link; a first build compiles about half as long.

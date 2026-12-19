@@ -12,6 +12,8 @@
 
 #include "P4DmaCopy.h"
 
+#include "DmaCacheSync.h"
+
 #if defined(ESP32)
 #include <sdkconfig.h>  // CONFIG_IDF_TARGET_*
 #endif
@@ -59,6 +61,21 @@ bool Reachable(const void* p)
 {
     return esp_ptr_external_ram(p) || esp_ptr_dma_capable(p);
 }
+
+// The chip's cache, for DmaCacheSync.h.
+struct ChipCache
+{
+    size_t LineSize(uintptr_t at) const { return esp_cache_get_line_size_by_addr(reinterpret_cast<void*>(at)); }
+    void WriteBack(uintptr_t first, size_t bytes)
+    {
+        esp_cache_msync(reinterpret_cast<void*>(first), bytes,
+                        ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    }
+    void Drop(uintptr_t first, size_t bytes)
+    {
+        esp_cache_msync(reinterpret_cast<void*>(first), bytes, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    }
+};
 
 bool IRAM_ATTR OnCopied(gdma_channel_handle_t, gdma_event_data_t*, void* engine)
 {
@@ -413,10 +430,16 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
 
     // Waited for: the destination's rows written back first, so the lines
     // its edges share with pixels beside the copy keep those pixels when they
-    // are dropped below.
+    // are dropped below. Whole lines, rounded out, as they are dropped.
+    uintptr_t dstBegin = 0;
+    uintptr_t dstEnd = 0;
     if (dstLine > 0)
     {
-        esp_cache_msync(dst, dstSpan, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+        const uintptr_t wholeLines = ~(static_cast<uintptr_t>(dstLine) - 1);
+        dstBegin = reinterpret_cast<uintptr_t>(dst) & wholeLines;
+        dstEnd = (reinterpret_cast<uintptr_t>(dst) + dstSpan + dstLine - 1) & wholeLines;
+        esp_cache_msync(reinterpret_cast<void*>(dstBegin), dstEnd - dstBegin,
+                        ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
     }
     m_Reports = 0;
     xSemaphoreTake(s.done, 0);
@@ -439,10 +462,7 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
     // what the DMA wrote: whole lines, rounded out (written back above).
     if (dstLine > 0)
     {
-        const uintptr_t begin = reinterpret_cast<uintptr_t>(dst) & ~(static_cast<uintptr_t>(dstLine) - 1);
-        const uintptr_t end =
-            (reinterpret_cast<uintptr_t>(dst) + dstSpan + dstLine - 1) & ~(static_cast<uintptr_t>(dstLine) - 1);
-        esp_cache_msync(reinterpret_cast<void*>(begin), end - begin, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+        esp_cache_msync(reinterpret_cast<void*>(dstBegin), dstEnd - dstBegin, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
     }
     return done ? RectCopyResult::Done : RectCopyResult::Refused;
 }
@@ -473,53 +493,9 @@ QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece* pieces, int32_t coun
 
     // What the CPU wrote, in memory before the DMA reads a source or writes
     // beside it on a destination's line; and the destinations' lines dropped
-    // from the cache, so the CPU reads what the DMA wrote. Neighbours less
-    // than kTogether apart go in one call: a call costs more than the lines.
-    constexpr uintptr_t kTogether = 4096;
-    auto sync = [&](bool destination)
-    {
-        uintptr_t begin = 0, end = 0;
-        auto flush = [&]()
-        {
-            if (end <= begin)
-            {
-                return;
-            }
-            const size_t line = esp_cache_get_line_size_by_addr(reinterpret_cast<void*>(begin));
-            if (line > 0)
-            {
-                esp_cache_msync(reinterpret_cast<void*>(begin), end - begin,
-                                ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
-                if (destination)
-                {
-                    const uintptr_t b = begin & ~(static_cast<uintptr_t>(line) - 1);
-                    const uintptr_t e = (end + line - 1) & ~(static_cast<uintptr_t>(line) - 1);
-                    esp_cache_msync(reinterpret_cast<void*>(b), e - b, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
-                }
-            }
-            begin = end = 0;
-        };
-        for (int32_t i = 0; i < count; ++i)
-        {
-            const uintptr_t at = reinterpret_cast<uintptr_t>(destination ? pieces[i].dst : pieces[i].src);
-            if (end > begin && (at < begin || at > end + kTogether))
-            {
-                flush();
-            }
-            if (end <= begin)
-            {
-                begin = at;
-                end = at + pieces[i].bytes;
-            }
-            else if (at + pieces[i].bytes > end)
-            {
-                end = at + pieces[i].bytes;
-            }
-        }
-        flush();
-    };
-    sync(false);
-    sync(true);
+    // from the cache, so the CPU reads what the DMA wrote (DmaCacheSync.h).
+    ChipCache cache;
+    SyncCacheForPieces(pieces, count, cache);
 
     for (int32_t i = 0; i < count; ++i)
     {
