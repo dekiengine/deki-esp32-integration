@@ -530,3 +530,124 @@ TEST_F(ESPIDFBuildFilesTest, AGameThatShowsItsBuildTimeIsNotAnsweredFromTheCompi
     std::ofstream(m_Project / "packages" / "some" / "editor" / "About.cpp") << "__TIME__";
     EXPECT_TRUE(Contains(generated(), overlook));
 }
+
+// --- Building without idf.py ---
+
+namespace
+{
+
+// A build folder as ESP-IDF configures one, with stand-ins for ninja, Python
+// and ESP-IDF's toolchain file.
+struct ConfiguredBuild
+{
+    fs::path root = fs::temp_directory_path() / "deki direct build";
+    fs::path project = root / "project";
+    fs::path idf = root / "esp-idf";
+    fs::path ninja = root / "tools" / "ninja.exe";
+    fs::path python = root / "python" / "python.exe";
+
+    ConfiguredBuild()
+    {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+        fs::create_directories(project / "build");
+        fs::create_directories(idf / "tools" / "cmake");
+        fs::create_directories(ninja.parent_path());
+        fs::create_directories(python.parent_path());
+        std::ofstream(ninja) << "MZ";
+        std::ofstream(python) << "MZ";
+        std::ofstream(idf / "tools" / "cmake" / "toolchain-esp32p4.cmake") << "# toolchain";
+        WriteCache("Ninja", project);
+    }
+    ~ConfiguredBuild()
+    {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+
+    void WriteCache(const std::string& generator, const fs::path& home)
+    {
+        std::ofstream(project / "build" / "CMakeCache.txt")
+            << "# This is the CMakeCache file.\n"
+            << "CMAKE_MAKE_PROGRAM:FILEPATH=" << ninja.generic_string() << "\n"
+            << "CMAKE_TOOLCHAIN_FILE:FILEPATH=" << (idf / "tools/cmake/toolchain-esp32p4.cmake").generic_string()
+            << "\n"
+            << "PYTHON:UNINITIALIZED=" << python.string() << "\n"
+            << "CMAKE_GENERATOR:INTERNAL=" << generator << "\n"
+            << "CMAKE_HOME_DIRECTORY:INTERNAL=" << home.generic_string() << "\n";
+    }
+
+    std::string Command() const { return ESPIDFBuilder::DirectBuildCommand(project.string(), idf.string()); }
+};
+
+}  // namespace
+
+TEST(ESPIDFDirectBuild, AFolderAsIdfPyLeavesItIsBuiltByItsOwnNinja)
+{
+    ConfiguredBuild b;
+    const std::string command = b.Command();
+    EXPECT_TRUE(Contains(command, "\"" + b.ninja.generic_string() + "\" -C build ")) << command;
+    EXPECT_TRUE(Contains(command, "IDF_PY_BUILD_JOBS")) << command;
+    EXPECT_TRUE(command.ends_with(" all")) << command;
+}
+
+TEST(ESPIDFDirectBuild, AnUnconfiguredFolderGoesThroughIdfPy)
+{
+    ConfiguredBuild b;
+    fs::remove(b.project / "build" / "CMakeCache.txt");
+    EXPECT_EQ(b.Command(), "");
+}
+
+TEST(ESPIDFDirectBuild, AnotherGeneratorOrProjectGoesThroughIdfPy)
+{
+    ConfiguredBuild b;
+    b.WriteCache("Unix Makefiles", b.project);
+    EXPECT_EQ(b.Command(), "");
+    b.WriteCache("Ninja", b.root / "elsewhere");
+    EXPECT_EQ(b.Command(), "");
+}
+
+TEST(ESPIDFDirectBuild, AnotherEspIdfGoesThroughIdfPy)
+{
+    ConfiguredBuild b;
+    fs::create_directories(b.root / "other-idf");
+    EXPECT_EQ(ESPIDFBuilder::DirectBuildCommand(b.project.string(), (b.root / "other-idf").string()), "");
+}
+
+TEST(ESPIDFDirectBuild, AMissingPythonOrNinjaGoesThroughIdfPy)
+{
+    {
+        ConfiguredBuild b;
+        fs::remove(b.python);
+        EXPECT_EQ(b.Command(), "");
+    }
+    {
+        ConfiguredBuild b;
+        fs::remove(b.ninja);
+        EXPECT_EQ(b.Command(), "");
+    }
+}
+
+// --- Flashing ---
+
+TEST(ESPIDFFlash, ABoardsFlashSpeedReachesIdfPy)
+{
+    EXPECT_EQ(ESPIDFBuilder::FlashCommand("COM7", 921600), "idf.py -p COM7 -b 921600 flash");
+    EXPECT_EQ(ESPIDFBuilder::FlashCommand("", 921600), "idf.py -b 921600 flash");
+}
+
+TEST(ESPIDFFlash, NoFlashSpeedKeepsEspIdfsOwn)
+{
+    EXPECT_EQ(ESPIDFBuilder::FlashCommand("COM7", 0), "idf.py -p COM7 flash");
+    EXPECT_EQ(ESPIDFBuilder::FlashCommand("", 0), "idf.py flash");
+}
+
+TEST(ESPIDFFlash, AFlashSpeedNoBoardTakesIsAProblem)
+{
+    ESPIDFBuilder builder;
+    PlatformConfig config = Board("esp32p4");
+    config.SetOptionU32("flashBaud", 921600);
+    EXPECT_FALSE(HasProblemMentioning(builder.ValidatePlatform(config), "flashBaud"));
+    config.SetOptionU32("flashBaud", 50);
+    EXPECT_TRUE(HasProblemMentioning(builder.ValidatePlatform(config), "flashBaud"));
+}

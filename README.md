@@ -20,6 +20,11 @@ obj->AddComponent<SomeComponent>();
 A platform names its chip in `idfTarget`: `esp32`, `esp32s2`, `esp32s3`,
 `esp32c3`, `esp32c6`, `esp32h2` or `esp32p4`.
 
+A platform can set `flashBaud`, the serial speed it is flashed at, when its
+USB-serial chip takes more than ESP-IDF's 460800: 921600 halves the time a
+changed program takes to flash on a CH340. Leave it out for a board whose
+chip or cable is not known to manage it.
+
 **ESP32-P4: runs on the Elecrow CrowPanel Advanced 9" (chip v1.3).** What differs from the other
 chips:
 

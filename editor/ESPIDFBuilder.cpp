@@ -124,7 +124,31 @@ std::vector<std::string> ESPIDFBuilder::ValidatePlatform(const PlatformConfig& c
                            "or 400 MHz");
     }
 
+    // The serial speed the board is flashed at. Its USB-serial chip sets the
+    // most it can take; ESP-IDF uses 460800 when none is given.
+    const uint32_t flashBaud = config.OptionU32("flashBaud");
+    if (flashBaud != 0 && (flashBaud < 9600 || flashBaud > 5000000))
+    {
+        problems.push_back("flashBaud " + std::to_string(flashBaud) +
+                           " is not a serial speed a board is flashed at; use 115200 to 2000000, or leave it out for "
+                           "460800");
+    }
+
     return problems;
+}
+
+std::string ESPIDFBuilder::FlashCommand(const std::string& port, uint32_t baud)
+{
+    std::string command = "idf.py";
+    if (!port.empty())
+    {
+        command += " -p " + port;
+    }
+    if (baud != 0)
+    {
+        command += " -b " + std::to_string(baud);
+    }
+    return command + " flash";
 }
 
 ESPIDFBuilder::ESPIDFBuilder()
@@ -555,6 +579,18 @@ void ESPIDFBuilder::DoBuild(const std::string& projectPath, BuildOutputCallback 
         }
     }
 
+    // idf.py checks the build folder and then runs ninja, and takes about
+    // 2.5 seconds to start, on every build: a third of one with nothing to do.
+    // When the folder is as idf.py would leave it, ninja is run directly.
+    if (buildCommand == "idf.py build")
+    {
+        const std::string direct = DirectBuildCommand(buildDir, m_Toolchain.GetIDFPath());
+        if (!direct.empty())
+        {
+            buildCommand = direct;
+        }
+    }
+
     // The firmware this build must leave. Checked as well as the exit code: a
     // build that ran nothing can still exit 0, and the editor must never call
     // that a success.
@@ -949,7 +985,8 @@ void ESPIDFBuilder::DoFlash(const std::string& projectPath, const std::string& p
             return;
         }
     }
-    std::string command = chosenPort.empty() ? "idf.py flash" : "idf.py -p " + chosenPort + " flash";
+    const std::string command =
+        FlashCommand(chosenPort, m_HasPlatformConfig ? m_PlatformConfig.OptionU32("flashBaud") : 0);
     if (outputCallback)
     {
         outputCallback(chosenPort.empty() ? "Flashing to the first serial port with an ESP32 on it..."
@@ -1039,6 +1076,63 @@ void ESPIDFBuilder::DoClean(const std::string& projectPath, BuildOutputCallback 
     {
         progressCallback(GetProgress());
     }
+}
+
+std::string ESPIDFBuilder::DirectBuildCommand(const std::string& buildDir, const std::string& idfPath)
+{
+    std::ifstream in(fs::path(buildDir) / "build" / "CMakeCache.txt");
+    if (!in.is_open() || idfPath.empty())
+    {
+        return "";
+    }
+    // NAME:TYPE=VALUE lines; comments start with # or //.
+    std::map<std::string, std::string> cache;
+    std::string line;
+    while (std::getline(in, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+        {
+            line.pop_back();
+        }
+        const size_t colon = line.find(':');
+        const size_t equals = line.find('=');
+        if (line.empty() || line[0] == '#' || line[0] == '/' || colon == std::string::npos ||
+            equals == std::string::npos || colon > equals)
+        {
+            continue;
+        }
+        cache[line.substr(0, colon)] = line.substr(equals + 1);
+    }
+
+    std::error_code ec;
+    auto isFile = [&](const std::string& path) { return !path.empty() && fs::is_regular_file(path, ec); };
+    auto same = [&](const fs::path& a, const fs::path& b) { return !a.empty() && fs::equivalent(a, b, ec); };
+
+    // What idf.py checks before it runs ninja: the generator, the project the
+    // folder belongs to and the Python it was configured with. The target is
+    // checked by Build. A compiler cache turned on or off by hand makes idf.py
+    // configure again, so that is left to it.
+    const std::string ninja = cache["CMAKE_MAKE_PROGRAM"];
+    if (cache["CMAKE_GENERATOR"] != "Ninja" || !isFile(ninja) || ninja.find('"') != std::string::npos ||
+        !same(cache["CMAKE_HOME_DIRECTORY"], buildDir) || !isFile(cache["PYTHON"]) ||
+        std::getenv("IDF_CCACHE_ENABLE") != nullptr)
+    {
+        return "";
+    }
+    // Configured by this ESP-IDF: its toolchain file is <IDF_PATH>/tools/cmake/toolchain-<chip>.cmake.
+    const fs::path toolchainFile = cache["CMAKE_TOOLCHAIN_FILE"];
+    if (!isFile(toolchainFile.string()) || !same(toolchainFile.parent_path().parent_path().parent_path(), idfPath))
+    {
+        return "";
+    }
+
+    // The job count idf.py gives ninja, from the same variable, which the
+    // editor sets for every build (PrepareBuildJobs).
+#ifdef _WIN32
+    return "\"" + ninja + "\" -C build -j %IDF_PY_BUILD_JOBS% all";
+#else
+    return "\"" + ninja + "\" -C build ${IDF_PY_BUILD_JOBS:+-j $IDF_PY_BUILD_JOBS} all";
+#endif
 }
 
 // ============================================================================

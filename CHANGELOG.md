@@ -99,6 +99,13 @@ alongside one that has them.
     second project for a board finds ESP-IDF already compiled. A game that
     uses `__DATE__` or `__TIME__` still gets today's.
   - A first build configures and builds in one run of `idf.py`.
+  - A build whose setup is up to date runs ESP-IDF's ninja directly, without
+    `idf.py`, which took about two seconds to start every time. A build folder
+    `idf.py` would check first (set up by another ESP-IDF, another Python or
+    for another project) still goes through it.
+  - A platform can set `flashBaud`, the serial speed its board is flashed at.
+    The Elecrow CrowPanel Advanced 9" flashes at 921600, which writes its
+    3.4 MB program in 34 seconds instead of 50. Without it, ESP-IDF's 460800.
   - The reflection generator, which runs when stripping is on, goes through
     the compiler cache too. Needs editor 0.70.0 or newer.
 - **The same failed allocation is said once, then every 30 seconds with a

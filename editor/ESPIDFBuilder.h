@@ -45,6 +45,17 @@ public:
     // Toolchain
     bool IsToolchainInstalled() const override;
     std::string GetToolchainStatus() const override;
+    // The command that builds an ESP-IDF project already configured in
+    // buildDir/build without idf.py: the ninja it was configured with, run
+    // the way idf.py runs it. Empty when idf.py must check the folder first:
+    // configured with another generator, for another project or by another
+    // ESP-IDF than idfPath, or with a Python or ninja that is gone.
+    static std::string DirectBuildCommand(const std::string& buildDir, const std::string& idfPath);
+
+    // The idf.py line that flashes a board: on port (empty lets esptool find
+    // one) at baud, the platform's flashBaud (0 keeps ESP-IDF's 460800).
+    static std::string FlashCommand(const std::string& port, uint32_t baud);
+
     // Build file generation
     bool GenerateBuildFiles(const std::string& projectPath, const PlatformConfig& config,
                             const std::vector<std::string>& packageDefines) override;
