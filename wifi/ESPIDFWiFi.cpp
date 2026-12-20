@@ -1,4 +1,5 @@
 #include "ESPIDFWiFi.h"
+#include "../ESP32ProjectSettings.h"
 #include "../NvsFlash.h"
 #include <deki/LogSystem.h>
 
@@ -241,13 +242,19 @@ bool StartOnce()
         DEKI_LOG_ERROR("[wifi] esp_wifi_start failed: %s", esp_err_to_name(startErr));
         return false;
     }
-    // Wi-Fi stays awake: modem sleep let the radio miss the router's beacons,
-    // leaving the device off the network for 8 to 100 seconds at a time, and
-    // made each reply wait ~100 ms for the next wake-up. The screen draws far
-    // more than the radio saves.
-    if (const esp_err_t psErr = esp_wifi_set_ps(WIFI_PS_NONE); psErr != ESP_OK)
+    // Wi-Fi Power Saving, in the project's settings. On, the radio sleeps
+    // between the router's beacons, as ESP-IDF does by itself. Off, it stays
+    // awake: asleep it can miss beacons, which left a device off the network
+    // for 8 to 100 seconds at a time, and each reply waits ~100 ms for the
+    // next wake-up.
+    const bool saving = ReadWifiPowerSaving();
+    if (const esp_err_t psErr = esp_wifi_set_ps(saving ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE); psErr != ESP_OK)
     {
-        DEKI_LOG_WARNING("[wifi] could not keep Wi-Fi awake: %s", esp_err_to_name(psErr));
+        DEKI_LOG_WARNING("[wifi] could not set Wi-Fi power saving: %s", esp_err_to_name(psErr));
+    }
+    else
+    {
+        DEKI_LOG_INFO("[wifi] power saving %s", saving ? "on" : "off: the radio stays awake");
     }
     s_Started = true;
     return true;

@@ -8,8 +8,8 @@
 namespace DekiEsp32
 {
 
-/// What an ESP32 build uses of its chip to draw, in the "ESP32" section of
-/// the editor's Project Settings panel. Read once on the board, when the
+/// What an ESP32 build uses of its chip to draw, and how its Wi-Fi radio
+/// rests, in the "ESP32" section of the editor's Project Settings panel. Read once on the board, when the
 /// game starts; a board package gives its own values in its platform's
 /// settings/packages/deki-esp32-hal.
 DEKI_CATEGORY("Settings")
@@ -38,6 +38,12 @@ public:
     DEKI_RANGE(0, 64)
     DEKI_EXPORT
     int32_t hardwareFadeMemoryMB = 6;
+
+    DEKI_TOOLTIP("Let the Wi-Fi radio sleep between the router's beacons, which saves power on a battery. Off, the "
+                 "radio stays awake: a reply comes about 100 ms sooner, and the device does not drop off the "
+                 "network for seconds at a time when it misses beacons. Turn it off on a device that is plugged in.")
+    DEKI_EXPORT
+    bool wifiPowerSaving = true;
 };
 
 /// ESP32ProjectSettings as this build has it.
@@ -50,6 +56,10 @@ struct DrawingChoices
 
 /// Reads them: the editor's from its panel, a board's from project_data.bin.
 DrawingChoices ReadDrawingChoices();
+
+/// Whether the Wi-Fi radio sleeps between beacons (Wi-Fi Power Saving). Read
+/// when Wi-Fi starts.
+bool ReadWifiPowerSaving();
 
 /// The bytes hardware fades get for copies: `wanted`, a fifth of `psram` at
 /// most, and none (with no hardware fades at all, `fades` false) below 8 MB.

@@ -18,6 +18,11 @@ TEST(ESP32ProjectSettings, WithNothingSetBothCoresDrawAndTheChipFades)
     EXPECT_EQ(choices.fadeCopyBytes, 6u * 1024u * 1024u);
 }
 
+TEST(ESP32ProjectSettings, WithNothingSetTheWifiRadioSavesPower)
+{
+    EXPECT_TRUE(ReadWifiPowerSaving());
+}
+
 TEST(ESP32ProjectSettings, HardwareFadesGetAFifthOfThePsramAtMost)
 {
     const size_t mb = 1024u * 1024u;

@@ -44,6 +44,20 @@ DrawingChoices ReadDrawingChoices()
     return choices;
 }
 
+bool ReadWifiPowerSaving()
+{
+    bool saving = true;
+    if (const auto* settings = Deki::SettingsRegistry::Instance().Get<ESP32ProjectSettings>())
+    {
+        saving = settings->wifiPowerSaving;
+    }
+    else
+    {
+        Deki::ProjectSettings::ReadPackageSettingBool("ESP32", "wifiPowerSaving", saving);
+    }
+    return saving;
+}
+
 size_t FadeCopyBytes(size_t wanted, size_t psram, bool& fades)
 {
     fades = psram >= 8u * 1024u * 1024u;

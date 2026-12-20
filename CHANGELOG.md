@@ -11,6 +11,11 @@ alongside one that has them.
 ## Unreleased
 
 ### Added
+- **Wi-Fi Power Saving**, in the "ESP32" section of Project Settings. On (the
+  default, and what every build did before), the radio sleeps between the
+  router's beacons. Off, it stays awake: a device that is plugged in no
+  longer drops off the network for 8 to 100 seconds at a time when it misses
+  beacons, and each reply comes about 100 ms sooner.
 - **The ESP32-P4's JPEG decoder can be used.** The package now asks for
   ESP-IDF's `esp_driver_jpeg`, so a project can include
   `driver/jpeg_decode.h` and decode JPEG pictures in hardware. On chips
@@ -62,10 +67,6 @@ alongside one that has them.
   count.** Printing it takes the serial port some 30 ms, in which the screen
   stood still: WiFi short of memory made a game stutter.
 ### Fixed
-- **Wi-Fi no longer drops out for seconds at a time.** The radio slept
-  between the router's beacons to save power, missed some, and left the
-  device off the network for 8 to 100 seconds; each reply also waited about
-  100 ms for the next wake-up. Wi-Fi now stays awake.
 - **Switching Logging or Internal Logging now reaches the firmware** without
   a clean build. The options were read only when the build was configured.
 - **WiFi on a second chip keeps the memory its packets need.** On a board
