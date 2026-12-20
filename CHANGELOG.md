@@ -23,6 +23,68 @@ alongside one that has them.
   own picture processor. It knows the SC2336 sensor, and follows the light
   and its colour by itself. Needs the `esp_driver_cam` and `esp_driver_isp`
   components, which the package now asks for.
+### Changed
+- **Pixels drawn beside a DMA copy on the ESP32-P4 are no longer lost.** The
+  cache lines a copy starts and ends in are written back whole before they
+  are dropped; a round button could show with a piece cut off. The rule is
+  now in `blit/DmaCacheSync.h` and tested off the chip.
+- **Builds and flashes are faster.** Building with nothing new, or with only
+  an asset changed, no longer makes the program again; an edited source costs
+  its own compile and the link; a first build compiles about half as long.
+  What changed:
+  - The standard library headers are compiled once for the game, the packages
+    and the engine (a precompiled header), not again for every source. On
+    Windows not for the ESP32, S2 and S3, whose compiler cannot load one
+    reliably. Needs editor 0.70.0 or newer.
+  - ESP-IDF's environment (`export.bat`, about seven seconds for every build
+    and flash) is kept until ESP-IDF, its tools or the PATH change. It is in
+    `esp-idf-environment.json` in the editor's data folder. Windows only.
+  - ESP-IDF's linker script step reads only the libraries its rules name,
+    and those only when they changed. ESP-IDF itself is not modified, and the
+    script it writes is the same.
+  - The build's date and time in the firmware are taken again only when
+    something of the game was compiled, so an unchanged game keeps its
+    firmware.
+  - What ESP-IDF's compiler cache (ccache) holds serves every project, so the
+    second project for a board finds ESP-IDF already compiled. A game that
+    uses `__DATE__` or `__TIME__` still gets today's.
+  - A first build configures and builds in one run of `idf.py`.
+  - A build whose setup is up to date runs ESP-IDF's ninja directly, without
+    `idf.py`, which took about two seconds to start every time. A build folder
+    `idf.py` would check first (set up by another ESP-IDF, another Python or
+    for another project) still goes through it.
+  - A platform can set `flashBaud`, the serial speed its board is flashed at.
+    The Elecrow CrowPanel Advanced 9" flashes at 921600, which writes its
+    3.4 MB program in 34 seconds instead of 50. Without it, ESP-IDF's 460800.
+  - The reflection generator, which runs when stripping is on, goes through
+    the compiler cache too. Needs editor 0.70.0 or newer.
+- **The same failed allocation is said once, then every 30 seconds with a
+  count.** Printing it takes the serial port some 30 ms, in which the screen
+  stood still: WiFi short of memory made a game stutter.
+### Fixed
+- **Wi-Fi no longer drops out for seconds at a time.** The radio slept
+  between the router's beacons to save power, missed some, and left the
+  device off the network for 8 to 100 seconds; each reply also waited about
+  100 ms for the next wake-up. Wi-Fi now stays awake.
+- **Switching Logging or Internal Logging now reaches the firmware** without
+  a clean build. The options were read only when the build was configured.
+- **WiFi on a second chip keeps the memory its packets need.** On a board
+  with esp_hosted (the ESP32-P4 with an ESP32-C6), a game's small
+  allocations now leave 48 KB of internal RAM free, not 16. Each packet
+  takes 1.5 KB of it: a game of many objects left too little, and a long
+  answer from a server never arrived. What no longer fits goes to PSRAM.
+
+## 0.60.1
+
+### Fixed
+- **LilyGO boards build again.** The screenshot code set a UART console's
+  rate back also on a board whose console is on USB, where that setting does
+  not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an
+  error since 0.60.0.
+
+## 0.60.0
+
+### Added
 - **WiFi without waiting, and the time from the internet.** The ESP-IDF
   driver joins and searches in the background, tells a wrong password from a
   network out of range, joins a dropped network again, and sets the clock over
@@ -82,43 +144,6 @@ alongside one that has them.
   now read on every pass of the main loop, so a paused game still answers.
 
 ### Changed
-- **Pixels drawn beside a DMA copy on the ESP32-P4 are no longer lost.** The
-  cache lines a copy starts and ends in are written back whole before they
-  are dropped; a round button could show with a piece cut off. The rule is
-  now in `blit/DmaCacheSync.h` and tested off the chip.
-- **Builds and flashes are faster.** Building with nothing new, or with only
-  an asset changed, no longer makes the program again; an edited source costs
-  its own compile and the link; a first build compiles about half as long.
-  What changed:
-  - The standard library headers are compiled once for the game, the packages
-    and the engine (a precompiled header), not again for every source. On
-    Windows not for the ESP32, S2 and S3, whose compiler cannot load one
-    reliably. Needs editor 0.70.0 or newer.
-  - ESP-IDF's environment (`export.bat`, about seven seconds for every build
-    and flash) is kept until ESP-IDF, its tools or the PATH change. It is in
-    `esp-idf-environment.json` in the editor's data folder. Windows only.
-  - ESP-IDF's linker script step reads only the libraries its rules name,
-    and those only when they changed. ESP-IDF itself is not modified, and the
-    script it writes is the same.
-  - The build's date and time in the firmware are taken again only when
-    something of the game was compiled, so an unchanged game keeps its
-    firmware.
-  - What ESP-IDF's compiler cache (ccache) holds serves every project, so the
-    second project for a board finds ESP-IDF already compiled. A game that
-    uses `__DATE__` or `__TIME__` still gets today's.
-  - A first build configures and builds in one run of `idf.py`.
-  - A build whose setup is up to date runs ESP-IDF's ninja directly, without
-    `idf.py`, which took about two seconds to start every time. A build folder
-    `idf.py` would check first (set up by another ESP-IDF, another Python or
-    for another project) still goes through it.
-  - A platform can set `flashBaud`, the serial speed its board is flashed at.
-    The Elecrow CrowPanel Advanced 9" flashes at 921600, which writes its
-    3.4 MB program in 34 seconds instead of 50. Without it, ESP-IDF's 460800.
-  - The reflection generator, which runs when stripping is on, goes through
-    the compiler cache too. Needs editor 0.70.0 or newer.
-- **The same failed allocation is said once, then every 30 seconds with a
-  count.** Printing it takes the serial port some 30 ms, in which the screen
-  stood still: WiFi short of memory made a game stutter.
 - **On the ESP32-P4, parts of rows reach the DSI panel's frame buffers by
   DMA** as whole rows did: many runs of pixels as one transfer
   (`DmaEngine::CopyPieces`). Fewer than 4 KB stay on the CPU. On a
@@ -133,21 +158,6 @@ alongside one that has them.
   casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ### Fixed
-- **Wi-Fi no longer drops out for seconds at a time.** The radio slept
-  between the router's beacons to save power, missed some, and left the
-  device off the network for 8 to 100 seconds; each reply also waited about
-  100 ms for the next wake-up. Wi-Fi now stays awake.
-- **Switching Logging or Internal Logging now reaches the firmware** without
-  a clean build. The options were read only when the build was configured.
-- **LilyGO boards build again.** The screenshot code set a UART console's
-  rate back also on a board whose console is on USB, where that setting does
-  not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an
-  error since 0.60.0.
-- **WiFi on a second chip keeps the memory its packets need.** On a board
-  with esp_hosted (the ESP32-P4 with an ESP32-C6), a game's small
-  allocations now leave 48 KB of internal RAM free, not 16. Each packet
-  takes 1.5 KB of it: a game of many objects left too little, and a long
-  answer from a server never arrived. What no longer fits goes to PSRAM.
 - **Screenshots survive a bridge that drops characters.** Asked with
   `DEKI:SCREENSHOT <baud> numbered`, the board sends the frame in numbered,
   checked lines and then resends the lines the editor asks for again
