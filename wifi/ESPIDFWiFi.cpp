@@ -241,6 +241,14 @@ bool StartOnce()
         DEKI_LOG_ERROR("[wifi] esp_wifi_start failed: %s", esp_err_to_name(startErr));
         return false;
     }
+    // Wi-Fi stays awake: modem sleep let the radio miss the router's beacons,
+    // leaving the device off the network for 8 to 100 seconds at a time, and
+    // made each reply wait ~100 ms for the next wake-up. The screen draws far
+    // more than the radio saves.
+    if (const esp_err_t psErr = esp_wifi_set_ps(WIFI_PS_NONE); psErr != ESP_OK)
+    {
+        DEKI_LOG_WARNING("[wifi] could not keep Wi-Fi awake: %s", esp_err_to_name(psErr));
+    }
     s_Started = true;
     return true;
 }

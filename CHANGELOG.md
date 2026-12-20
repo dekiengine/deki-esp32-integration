@@ -133,6 +133,10 @@ alongside one that has them.
   casts in place of C casts, `constexpr` in place of `#define` constants.
 
 ### Fixed
+- **Wi-Fi no longer drops out for seconds at a time.** The radio slept
+  between the router's beacons to save power, missed some, and left the
+  device off the network for 8 to 100 seconds; each reply also waited about
+  100 ms for the next wake-up. Wi-Fi now stays awake.
 - **Switching Logging or Internal Logging now reaches the firmware** without
   a clean build. The options were read only when the build was configured.
 - **LilyGO boards build again.** The screenshot code set a UART console's
