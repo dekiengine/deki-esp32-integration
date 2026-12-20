@@ -168,6 +168,7 @@
       "esp_driver_ledc",
       "esp_driver_dma",
       "esp_driver_ppa",
+      "esp_driver_jpeg",
       "esp_mm",
       "esp_driver_sdmmc",
       "esp_driver_sdspi",

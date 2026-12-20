@@ -11,6 +11,10 @@ alongside one that has them.
 ## Unreleased
 
 ### Added
+- **The ESP32-P4's JPEG decoder can be used.** The package now asks for
+  ESP-IDF's `esp_driver_jpeg`, so a project can include
+  `driver/jpeg_decode.h` and decode JPEG pictures in hardware. On chips
+  without the decoder the component is empty.
 - **The editor can touch a board's screen.** A board answers the editor's new
   `device_touch` tool: a tap or a drag is played as if a finger did it, so
   a screen can be tried, and its scrolling measured, from the computer.
