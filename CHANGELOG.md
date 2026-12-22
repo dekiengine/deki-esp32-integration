@@ -17,6 +17,10 @@ alongside one that has them.
   did not start". Such a board now also gets
   `CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y`, and the camera keeps what its
   interrupt reads in internal RAM. Its own lines still win.
+- **A board without an SD card, or with one that does not answer, starts.** On
+  an ESP32-P4 whose Wi-Fi chip shares the SD controller, a 1-bit card that
+  failed to mount took the Wi-Fi chip's slot away with its own, and the board
+  restarted over and over.
 
 ## 0.70.0
 
