@@ -273,6 +273,22 @@ TEST_F(ESPIDFBuildFilesTest, AP4HasItsOwnCpuSpeedAndNoRadioOptions)
     EXPECT_FALSE(Contains(s, "CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240"));
 }
 
+// A display with a cache-safe interrupt needs the camera's to be so too, or the
+// camera does not start. Only then, and the board can still say otherwise.
+TEST_F(ESPIDFBuildFilesTest, ACacheSafeDisplayMakesTheCameraCacheSafe)
+{
+    const std::string kCamera = "CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y\n";
+    PlatformConfig c = Board("esp32p4");
+    EXPECT_FALSE(Contains(Sdkconfig(c), kCamera));
+
+    c.SetOptionList("sdkconfig", { "CONFIG_LCD_DSI_ISR_CACHE_SAFE=y" });
+    EXPECT_TRUE(Contains(Sdkconfig(c), kCamera));
+
+    c.SetOptionList("sdkconfig", { "CONFIG_LCD_DSI_ISR_CACHE_SAFE=y", "CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=n" });
+    const std::string own = Sdkconfig(c);
+    EXPECT_GT(own.find("CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=n"), own.find(kCamera));
+}
+
 TEST_F(ESPIDFBuildFilesTest, TheBoardsOwnLinesComeLastAndWin)
 {
     PlatformConfig c = Board();

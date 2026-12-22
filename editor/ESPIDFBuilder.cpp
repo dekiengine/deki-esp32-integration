@@ -2143,6 +2143,18 @@ bool ESPIDFBuilder::GenerateSdkConfigDefaults(const std::string& boardPath, cons
     // what the generator does not know; boards differ in ways it should not
     // have to list.
     const std::vector<std::string> extraSdkconfig = config.OptionList("sdkconfig");
+
+    // A display whose interrupt runs while flash is written shares its DMA
+    // with the camera, and that then takes nothing from PSRAM. Without its own
+    // option ESP-IDF's camera driver puts its data there and does not start.
+    // Not on its own: it would ask the same of a display without the option.
+    if (std::find(extraSdkconfig.begin(), extraSdkconfig.end(), "CONFIG_LCD_DSI_ISR_CACHE_SAFE=y") !=
+        extraSdkconfig.end())
+    {
+        file << "\n# Camera beside a cache-safe MIPI-DSI display\n";
+        file << "CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y\n";
+    }
+
     if (!extraSdkconfig.empty())
     {
         file << "\n# From the platform's \"sdkconfig\"\n";

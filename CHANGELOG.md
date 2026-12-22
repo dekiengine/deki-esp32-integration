@@ -8,6 +8,16 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
+## Unreleased
+
+### Fixed
+- **The camera starts beside a display that keeps refreshing while flash is
+  written.** On a board with `CONFIG_LCD_DSI_ISR_CACHE_SAFE=y` in its
+  `sdkconfig` list, the ESP32-P4's camera failed with "the chip's camera input
+  did not start". Such a board now also gets
+  `CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y`, and the camera keeps what its
+  interrupt reads in internal RAM. Its own lines still win.
+
 ## 0.70.0
 
 ### Added

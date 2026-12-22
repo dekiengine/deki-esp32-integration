@@ -20,6 +20,9 @@ namespace DekiEsp32
 /// few of each picture's pixels.
 ///
 /// Its three pictures take 3.5 MB of PSRAM while it is on.
+///
+/// Beside a MIPI-DSI display, call Start on the core that started the display:
+/// the two share a DMA interrupt, and ESP-IDF gives it to one core only.
 class ESPIDFCamera : public DekiCamera::IDekiCamera
 {
 public:

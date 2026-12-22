@@ -112,6 +112,15 @@ struct ESPIDFCamera::Running
 
     esp_err_t Begin(float red, float blue);
 
+    // In internal RAM: the interrupt reads it, and where that runs with the
+    // cache off (CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE) ESP-IDF refuses
+    // anything else. Plain new gives PSRAM once internal RAM is low.
+    static void* operator new(size_t size) noexcept
+    {
+        return heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    }
+    static void operator delete(void* p) { heap_caps_free(p); }
+
     Running() = default;
     Running(const Running&) = delete;
     Running& operator=(const Running&) = delete;
@@ -254,7 +263,7 @@ bool ESPIDFCamera::Start()
     }
     m_LastError.clear();
     auto running = std::make_unique<Running>();
-    if (const esp_err_t err = running->Begin(m_Red, m_Blue); err != ESP_OK)
+    if (const esp_err_t err = running ? running->Begin(m_Red, m_Blue) : ESP_ERR_NO_MEM; err != ESP_OK)
     {
         m_LastError = std::string("the chip's camera input did not start: ") + esp_err_to_name(err);
     }
