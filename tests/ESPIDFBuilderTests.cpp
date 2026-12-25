@@ -329,6 +329,27 @@ TEST_F(ESPIDFBuildFilesTest, ABoardsOwnPartitionTableIsUsedAsIs)
     EXPECT_EQ(ReadFile(Generate(c) / "partitions.csv"), "nvs, data, nvs, 0x9000, 0x6000,\n");
 }
 
+// Some of the project's own code for size: the folders named, less what is
+// named with a "!". Without the option the build file says nothing of it.
+TEST_F(ESPIDFBuildFilesTest, NamedSourcesAreCompiledForSize)
+{
+    PlatformConfig c = Board();
+    const std::string without = ReadFile(Generate(c).parent_path() / "main" / "CMakeLists.txt");
+    ASSERT_FALSE(without.empty());
+    EXPECT_EQ(without.find("-Os"), std::string::npos);
+
+    c.SetOptionList("sizeOptimizedSources", { "!src/cards/Board.cpp", "src/cards" });
+    const std::string text = ReadFile(Generate(c).parent_path() / "main" / "CMakeLists.txt");
+    const size_t added = text.find("list(APPEND _deki_small");
+    const size_t taken = text.find("list(REMOVE_ITEM _deki_small");
+    const size_t set = text.find("set_property(SOURCE ${_deki_small} APPEND PROPERTY COMPILE_OPTIONS -Os)");
+    EXPECT_NE(text.find("\"${DEKI_PROJECT_PATH}/src/cards/*.cpp\""), std::string::npos);
+    EXPECT_NE(text.find("\"${DEKI_PROJECT_PATH}/src/cards/Board.cpp\""), std::string::npos);
+    ASSERT_NE(set, std::string::npos);
+    EXPECT_LT(added, taken);
+    EXPECT_LT(taken, set);
+}
+
 TEST_F(ESPIDFBuildFilesTest, AChangedDefaultRemovesTheStaleSdkconfig)
 {
     // ESP-IDF ignores sdkconfig.defaults once an sdkconfig exists, so a

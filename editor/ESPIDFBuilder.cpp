@@ -1907,6 +1907,32 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
 
     EmitPrecompiledHeader(file, mainPath, NamesTheBuildTime(projectPath));
 
+    // The project's own sources that are to be small rather than fast: folders
+    // and files from the project's folder, and with a "!" those of them that
+    // stay fast. After ESP-IDF's own -O2, and the last one counts.
+    const std::vector<std::string> small = config.OptionList("sizeOptimizedSources");
+    if (!small.empty())
+    {
+        file << "\n# For size (sizeOptimizedSources)\n";
+        file << "set(_deki_small \"\")\n";
+        for (const bool out : { false, true })
+        {
+            for (const std::string& entry : small)
+            {
+                if (entry.starts_with('!') != out)
+                {
+                    continue;
+                }
+                const std::string path = "${DEKI_PROJECT_PATH}/" + entry.substr(out ? 1 : 0);
+                file << "file(GLOB_RECURSE _deki_found CONFIGURE_DEPENDS \"" << path << "\" \"" << path << "/*.cpp\" \""
+                     << path << "/*.c\")\n";
+                file << (out ? "list(REMOVE_ITEM _deki_small ${_deki_found})\n"
+                             : "list(APPEND _deki_small ${_deki_found})\n");
+            }
+        }
+        file << "set_property(SOURCE ${_deki_small} APPEND PROPERTY COMPILE_OPTIONS -Os)\n";
+    }
+
     // The game's data: the file image GenerateBuildFiles packed, flashed into
     // its partition with the firmware (and in flash_args, so QEMU's flash
     // has it too).

@@ -10,6 +10,13 @@ alongside one that has them.
 
 ## Unreleased
 
+### Added
+- **Part of a game can be compiled for size** (`sizeOptimizedSources` in the
+  platform's `frameworkOptions`): folders or files of the project, and with a
+  `!` in front those that stay fast. For screens that are only set up once,
+  while what draws and moves keeps its speed: a home dashboard of 3.6 MB came
+  down to 3.1 MB with it and fewer log lines.
+
 ### Changed
 - **A block that moves across a DSI panel (ESP32-P4) starts sooner and is done
   sooner.** The list of its rows is written through the cache and sent to
