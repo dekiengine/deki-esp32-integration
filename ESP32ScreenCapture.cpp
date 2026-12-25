@@ -136,6 +136,33 @@ void Flush()
 #endif
 }
 
+// A short reply sent while the game is being measured: the frame does not wait
+// for the packet before it to leave, which the computer may take tens of
+// milliseconds to fetch. It is flushed from a later pass of the main loop.
+bool s_FlushDue = false;
+
+void FlushLater()
+{
+    std::fflush(stdout);
+    s_FlushDue = true;
+}
+
+void FlushIfDue()
+{
+    if (!s_FlushDue)
+    {
+        return;
+    }
+#if defined(DEKI_CAPTURE_USB_SERIAL_JTAG)
+    if (!usb_serial_jtag_ll_txfifo_writable())
+    {
+        return;
+    }
+    usb_serial_jtag_ll_txfifo_flush();
+#endif
+    s_FlushDue = false;
+}
+
 const char* FormatName(Deki::ColorFormat format)
 {
     switch (format)
@@ -631,6 +658,17 @@ void SampleFrame()
     std::printf("\nDEKI:SAMPLES kept=%u total=%u slowFrames=%u frames=%u periodUs=%u\n", static_cast<unsigned>(kept),
                 static_cast<unsigned>(total), static_cast<unsigned>(slowFrames), static_cast<unsigned>(frames),
                 static_cast<unsigned>(kSamplePeriodUs));
+    // Which frames those were: when each began, and how long it took.
+    uint64_t atUs = 0;
+    for (uint32_t f = 0; f < frames; ++f)
+    {
+        if (s_SampleFrameUs[f] >= s_SampleSlowerUs)
+        {
+            std::printf("DEKI:SAMPLE:FRAME at=%u ms=%u\n", static_cast<unsigned>(atUs / 1000),
+                        static_cast<unsigned>(s_SampleFrameUs[f] / 1000));
+        }
+        atUs += s_SampleFrameUs[f];
+    }
     for (uint32_t i = 0; i < kept;)
     {
         uint32_t j = i;
@@ -733,7 +771,7 @@ void StartTouch(const std::string& numbers)
     }
     s_Touch.Start(plan);
     std::printf("\nDEKI:TOUCH:OK %u\n", static_cast<unsigned>(ScriptedTouch::Lasts(plan)));
-    Flush();
+    FlushLater();
 }
 
 uint64_t MicrosNow()
@@ -1150,6 +1188,7 @@ void ReadRequests()
 #if defined(DEKI_FRAME_DEBUG)
     CheckFrameSend();
 #endif
+    FlushIfDue();
     for (int c = ReadConsoleByte(); c >= 0; c = ReadConsoleByte())
     {
         Feed(static_cast<char>(c));

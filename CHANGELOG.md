@@ -15,6 +15,16 @@ alongside one that has them.
   sooner.** The list of its rows is written through the cache and sent to
   memory once (well under 1 ms instead of 3 for 500 rows), and a block of
   128 KB or more is shared between both of Deki's copy engines.
+- **A touch played from the editor (`device_touch`) no longer holds a frame up**
+  on boards with a USB console: the reply leaves while the game runs on, so
+  what is measured is the game.
+
+### Fixed
+- **Wi-Fi on an ESP32-P4 no longer runs out of memory for its packets.** With
+  Wi-Fi on a second chip 64 KB of the memory DMA reaches is left to the drivers
+  (it was 48): on a panel that also moves and blends its picture by DMA the
+  rest was used up, packets were dropped (`mempool OOM` in the log) and the
+  connection went.
 
 ## 0.70.0
 

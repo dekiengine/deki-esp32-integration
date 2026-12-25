@@ -177,10 +177,12 @@ size_t ESP32MemoryProvider::GetAvailable(Memory::Region region) const
 // WiFi on a second chip (esp_hosted) takes every packet from this memory, 1.5 KB
 // each and many at once when a server answers, besides its tasks and queues.
 // With 16 KB left those took most of it, packets were dropped and a long answer
-// never arrived. SPIRAM_MALLOC_RESERVE_INTERNAL does not help: malloc may use
+// never arrived. With 48 KB left an ESP32-P4 that also moves and blends its
+// picture by DMA came down to 5 KB in use, and dropped packets when many came at
+// once: the connection went. SPIRAM_MALLOC_RESERVE_INTERNAL does not help: malloc may use
 // that reserve too.
 #if CONFIG_ESP_HOSTED
-static constexpr size_t kRawInternalHeadroom = 48 * 1024;
+static constexpr size_t kRawInternalHeadroom = 64 * 1024;
 #else
 static constexpr size_t kRawInternalHeadroom = 16 * 1024;
 #endif
