@@ -292,7 +292,15 @@ public:
                            rowBytes, rowBytes, rows, true) != QuadBlit::RectCopyResult::Refused;
     }
 
-    void WaitRowsCopy() override { m_Rows.Wait(INT32_MAX); }
+    void WaitRowsCopy() override
+    {
+        m_Rows.Wait(INT32_MAX);
+        if (m_Shared)
+        {
+            m_Shared = false;
+            Blit::RectEngine().Wait(INT32_MAX);
+        }
+    }
 
     bool StartPartsCopy(int32_t index, const RowPart* parts, int32_t count) override
     {
@@ -326,8 +334,22 @@ public:
         {
             return false;
         }
-        return m_Rows.CopyPieces(m_Pieces.data(), static_cast<int32_t>(m_Pieces.size())) !=
-               QuadBlit::RectCopyResult::Refused;
+        WaitRowsCopy();
+        const int32_t pieces = static_cast<int32_t>(m_Pieces.size());
+        // A large one in two halves, by both of Deki's engines at once.
+        const int32_t half = bytes >= kShareBytes ? pieces / 2 : 0;
+        if (half > 0 &&
+            Blit::RectEngine().CopyPieces(m_Pieces.data() + (pieces - half), half) != QuadBlit::RectCopyResult::Refused)
+        {
+            m_Shared = true;
+            if (m_Rows.CopyPieces(m_Pieces.data(), pieces - half) != QuadBlit::RectCopyResult::Refused)
+            {
+                return true;
+            }
+            WaitRowsCopy();
+            return false;
+        }
+        return m_Rows.CopyPieces(m_Pieces.data(), pieces) != QuadBlit::RectCopyResult::Refused;
     }
 
     bool CopyRowsBetween(int32_t from, int32_t to, int32_t y, int32_t rows) override
@@ -357,6 +379,10 @@ private:
     // StartPartsCopy's, kept for their memory
     std::vector<Blit::DmaEngine::Piece> m_Pieces;
     static constexpr size_t kPartsMinBytes = 4096;
+    // From here a copy of parts is shared between two engines (m_Shared: the
+    // other one has half of the copy running).
+    static constexpr size_t kShareBytes = 128 * 1024;
+    bool m_Shared = false;
 
     static bool IRAM_ATTR OnFrameBufferComplete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t*, void* ctx)
     {

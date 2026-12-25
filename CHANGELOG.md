@@ -8,6 +8,14 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
+## Unreleased
+
+### Changed
+- **A block that moves across a DSI panel (ESP32-P4) starts sooner and is done
+  sooner.** The list of its rows is written through the cache and sent to
+  memory once (well under 1 ms instead of 3 for 500 rows), and a block of
+  128 KB or more is shared between both of Deki's copy engines.
+
 ## 0.70.0
 
 ### Added

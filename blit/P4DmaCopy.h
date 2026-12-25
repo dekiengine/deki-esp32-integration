@@ -79,6 +79,11 @@ QuadBlit::RectCopyResult DmaCopyRect(const uint8_t* src, int32_t srcStrideBytes,
                                      int32_t dstStridePixels, int32_t width, int32_t height, bool mayRun);
 /// RegisterRectCopy's wait, for that engine.
 void DmaCopyWait(int32_t rows);
+#if defined(ESP32)
+/// That engine, for a copy large enough to be shared out between two. The
+/// chip has three channel pairs, and TLS and SPI may want the third.
+DmaEngine& RectEngine();
+#endif
 
 /// Copies smaller than this stay on the CPU, which starts at once.
 constexpr int32_t kDmaCopyMinPixels = 65536;
