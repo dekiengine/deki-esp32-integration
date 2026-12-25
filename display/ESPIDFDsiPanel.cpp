@@ -370,6 +370,25 @@ public:
         return true;
     }
 
+    bool CopyOut(int32_t from, int32_t x, int32_t y, int32_t pixels, int32_t rows, uint8_t* dst,
+                 size_t dstStride) override
+    {
+        if (from < 0 || from >= m_BufferCount || x < 0 || y < 0 || pixels <= 0 || rows <= 0 || x + pixels > m_Width ||
+            y + rows > m_Height)
+        {
+            return false;
+        }
+        const size_t rowBytes = static_cast<size_t>(m_Width) * 2;
+        const uint8_t* src = m_Buffers[from] + static_cast<size_t>(y) * rowBytes + static_cast<size_t>(x) * 2;
+        if (m_Rows.Copy(src, rowBytes, dst, dstStride, static_cast<size_t>(pixels) * 2, rows, false) ==
+            QuadBlit::RectCopyResult::Refused)
+        {
+            return false;
+        }
+        m_Rows.Wait(INT32_MAX);
+        return true;
+    }
+
 private:
     static constexpr ledc_timer_bit_t kBacklightBits = LEDC_TIMER_11_BIT;
 

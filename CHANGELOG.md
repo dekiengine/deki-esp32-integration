@@ -16,6 +16,8 @@ alongside one that has them.
   `!` in front those that stay fast. For screens that are only set up once,
   while what draws and moves keeps its speed: a home dashboard of 3.6 MB came
   down to 3.1 MB with it and fewer log lines.
+- **A DSI panel's shown frame is read back by DMA** (ESP32-P4), for popups
+  drawn over it.
 
 ### Changed
 - **A block that moves across a DSI panel (ESP32-P4) starts sooner and is done
