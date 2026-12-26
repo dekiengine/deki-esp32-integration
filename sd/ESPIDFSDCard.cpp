@@ -330,7 +330,9 @@ bool ESPIDFSDCard::Mount()
         }
         else
         {
-            host.flags = SDMMC_HOST_FLAG_1BIT;
+            // With DEINIT_ARG a card that fails takes away its own slot alone.
+            // Without it the Wi-Fi chip on the other one goes too.
+            host.flags = SDMMC_HOST_FLAG_1BIT | SDMMC_HOST_FLAG_DEINIT_ARG;
             slot_config.width = 1;
             ESP_LOGI(TAG, "Mounting SD card SDMMC 1-bit (CLK=%d, CMD=%d, D0=%d)...", m_PinCLK, m_PinCMD, m_PinD0);
         }

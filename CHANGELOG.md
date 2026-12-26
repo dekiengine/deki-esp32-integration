@@ -34,6 +34,16 @@ alongside one that has them.
   (it was 48): on a panel that also moves and blends its picture by DMA the
   rest was used up, packets were dropped (`mempool OOM` in the log) and the
   connection went.
+- **The camera starts beside a display that keeps refreshing while flash is
+  written.** On a board with `CONFIG_LCD_DSI_ISR_CACHE_SAFE=y` in its
+  `sdkconfig` list, the ESP32-P4's camera failed with "the chip's camera input
+  did not start". Such a board now also gets
+  `CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y`, and the camera keeps what its
+  interrupt reads in internal RAM. Its own lines still win.
+- **A board without an SD card, or with one that does not answer, starts.** On
+  an ESP32-P4 whose Wi-Fi chip shares the SD controller, a 1-bit card that
+  failed to mount took the Wi-Fi chip's slot away with its own, and the board
+  restarted over and over.
 
 ## 0.70.0
 
