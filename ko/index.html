@@ -84,7 +84,7 @@ window.addEventListener('load', function () {
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.70.0</span>
+   <div id="projectname">deki-esp32-integration<span id="projectnumber">&#160;0.71.0</span>
    </div>
    <div id="projectbrief">Deki 패키지 레퍼런스</div>
   </td>
@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <img src="deki-esp32-integration.png" alt=""/>
 </div>
     <p>ESP32 플랫폼 HAL: ESP-IDF SDMMC를 통한 SD 카드, FATFS 파일 시스템, 시리얼 명령, 메모리 및 파일 시스템 설정.</p>
-<p>저장소: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · 최신 릴리스: 0.70.0 · 엔진 0.50.0 이상 필요 · 의존: <a href="https://dekiengine.github.io/deki-wifi/ko/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/ko/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/ko/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/ko/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/ko/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/ko/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/ko/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/ko/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/ko/">deki-rendering</a></p>
+<p>저장소: <a href="https://github.com/dekiengine/deki-esp32-integration">github.com/dekiengine/deki-esp32-integration</a> · 최신 릴리스: 0.71.0 · 엔진 0.71.0 이상 필요 · 의존: <a href="https://dekiengine.github.io/deki-wifi/ko/">deki-wifi</a>, <a href="https://dekiengine.github.io/deki-ble/ko/">deki-ble</a>, <a href="https://dekiengine.github.io/deki-http/ko/">deki-http</a>, <a href="https://dekiengine.github.io/deki-i2s/ko/">deki-i2s</a>, <a href="https://dekiengine.github.io/deki-uart/ko/">deki-uart</a>, <a href="https://dekiengine.github.io/deki-i2c/ko/">deki-i2c</a>, <a href="https://dekiengine.github.io/deki-gpio/ko/">deki-gpio</a>, <a href="https://dekiengine.github.io/deki-sdcard/ko/">deki-sdcard</a>, <a href="https://dekiengine.github.io/deki-rendering/ko/">deki-rendering</a></p>
 <p><span class="tt">DekiEditor --packages-add deki-esp32-integration &lt;project&gt;</span> 또는 패키지 관리자로 설치합니다. 엔진 자체의 컴포넌트와 C++ API는 <a href="https://dekiengine.github.io/docs/ko/">Deki 문서</a>에 있습니다.</p>
 <p>에디터에는 <b>ESP32 Integration</b>(으)로 표시됩니다.</p>
 <h1 class="doxsection"><a class="anchor" id="components"></a>
@@ -151,10 +151,12 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">컴포넌트  </th><th class="markdownTableHeadNone">카테고리  </th><th class="markdownTableHeadNone">설명  </th></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><a class="el" href="#c-esp32ldosetup" title="ESP32LdoSetup">ESP32LdoSetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다.  </td></tr>
+<td class="markdownTableBodyNone"><a class="el" href="#c-esp32camerasetup" title="ESP32CameraSetup">ESP32CameraSetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">Looks for a MIPI-CSI camera (ESP32-P4, SC2336 sensor) at boot. The game turns it on when it needs it.  </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><a class="el" href="#c-esp32qemudisplaysetup" title="ESP32QemuDisplaySetup">ESP32QemuDisplaySetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">보드 없이 펌웨어 빌드를 실행할 수 있도록 Espressif QEMU의 화면을 엽니다.  </td></tr>
+<td class="markdownTableBodyNone"><a class="el" href="#c-esp32ldosetup" title="ESP32LdoSetup">ESP32LdoSetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다.  </td></tr>
 <tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><a class="el" href="#c-esp32qemudisplaysetup" title="ESP32QemuDisplaySetup">ESP32QemuDisplaySetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">보드 없이 펌웨어 빌드를 실행할 수 있도록 Espressif QEMU의 화면을 엽니다.  </td></tr>
+<tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><a class="el" href="#c-esp32serialsetup" title="ESP32SerialSetup">ESP32SerialSetup</a>  </td><td class="markdownTableBodyNone">ESP32 HAL  </td><td class="markdownTableBodyNone">ESP32의 시리얼 포트로 에디터의 명령에 응답합니다.  </td></tr>
 </table>
 <h1 class="doxsection"><a class="anchor" id="feature-flags"></a>
@@ -200,6 +202,16 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 </table>
 <h1 class="doxsection"><a class="anchor" id="component-reference"></a>
 컴포넌트 레퍼런스</h1>
+<h2 class="doxsection"><a class="anchor" id="c-esp32camerasetup"></a>
+ESP32CameraSetup</h2>
+<p>Looks for a MIPI-CSI camera (ESP32-P4, SC2336 sensor) at boot. The game turns it on when it needs it.</p>
+<p>인스펙터 이름: ESP32 Camera Setup · 카테고리: ESP32 HAL · 유형: <span class="tt">DekiEsp32::ESP32CameraSetup</span></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">속성  </th><th class="markdownTableHeadNone">유형  </th><th class="markdownTableHeadNone">기본값  </th><th class="markdownTableHeadNone">제약  </th><th class="markdownTableHeadNone">설명  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">i2cPort</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">1</span>  </td><td class="markdownTableBodyNone">0~3  </td><td class="markdownTableBodyNone">The I2C bus the camera's sensor is on, as its I2C Bus step numbers it  </td></tr>
+</table>
 <h2 class="doxsection"><a class="anchor" id="c-esp32ldosetup"></a>
 ESP32LdoSetup</h2>
 <p>칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다.</p>
@@ -251,13 +263,37 @@ ESP32 설정</h2>
 <td class="markdownTableBodyNone"><span class="tt">hardwareFades</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">Let the chip's pixel accelerator (the ESP32-P4's PPA) draw pictures that are partly see-through: a fade costs about a fifth of what the processor takes. The pixels are the same to within one step of a colour. It keeps two of the chip's three 2D-DMA send channels and one of its two receive channels; turn it off if your own code needs them. Needs 8 MB of PSRAM or more.  </td></tr>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><span class="tt">hardwareFadeMemoryMB</span>  </td><td class="markdownTableBodyNone">int32  </td><td class="markdownTableBodyNone"><span class="tt">6</span>  </td><td class="markdownTableBodyNone">0~64  </td><td class="markdownTableBodyNone">PSRAM the hardware fades may use, in megabytes, for the copies of pictures that fade in a colour or have see-through parts of their own (never more than a fifth of the PSRAM). A picture with no room for its copy is faded by the processor. 0 keeps hardware fades to plain pictures.  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">wifiPowerSaving</span>  </td><td class="markdownTableBodyNone">bool  </td><td class="markdownTableBodyNone"><span class="tt">true</span>  </td><td class="markdownTableBodyNone"></td><td class="markdownTableBodyNone">Let the Wi-Fi radio sleep between the router's beacons, which saves power on a battery. Off, the radio stays awake: a reply comes about 100 ms sooner, and the device does not drop off the network for seconds at a time when it misses beacons. Turn it off on a device that is plugged in.  </td></tr>
 </table>
 <h1 class="doxsection"><a class="anchor" id="changelog"></a>
 변경 내역</h1>
 <p>변경 내역은 영어로 되어 있습니다.</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md0"></a>
-0.70.0</h2>
+0.71.0</h2>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Added</h2>
+<ul>
+<li><b>Part of a game can be compiled for size</b> (<span class="tt">sizeOptimizedSources</span> in the platform's <span class="tt">frameworkOptions</span>): folders or files of the project, and with a <span class="tt">!</span> in front those that stay fast. For screens that are only set up once, while what draws and moves keeps its speed: a home dashboard of 3.6 MB came down to 3.1 MB with it and fewer log lines.</li>
+<li><b>A DSI panel's shown frame is read back by DMA</b> (ESP32-P4), for popups drawn over it.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+Changed</h2>
+<ul>
+<li><b>A block that moves across a DSI panel (ESP32-P4) starts sooner and is done sooner.</b> The list of its rows is written through the cache and sent to memory once (well under 1 ms instead of 3 for 500 rows), and a block of 128 KB or more is shared between both of Deki's copy engines.</li>
+<li><b>A touch played from the editor (<span class="tt">device_touch</span>) no longer holds a frame up</b> on boards with a USB console: the reply leaves while the game runs on, so what is measured is the game.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md3"></a>
+Fixed</h2>
+<ul>
+<li><b>Wi-Fi on an ESP32-P4 no longer runs out of memory for its packets.</b> With Wi-Fi on a second chip 64 KB of the memory DMA reaches is left to the drivers (it was 48): on a panel that also moves and blends its picture by DMA the rest was used up, packets were dropped (<span class="tt">mempool OOM</span> in the log) and the connection went.</li>
+<li><b>The camera starts beside a display that keeps refreshing while flash is written.</b> On a board with <span class="tt">CONFIG_LCD_DSI_ISR_CACHE_SAFE=y</span> in its <span class="tt">sdkconfig</span> list, the ESP32-P4's camera failed with "the chip's camera input
+  did not start". Such a board now also gets <span class="tt">CONFIG_CAM_CTLR_MIPI_CSI_ISR_CACHE_SAFE=y</span>, and the camera keeps what its interrupt reads in internal RAM. Its own lines still win.</li>
+<li><b>A board without an SD card, or with one that does not answer, starts.</b> On an ESP32-P4 whose Wi-Fi chip shares the SD controller, a 1-bit card that failed to mount took the Wi-Fi chip's slot away with its own, and the board restarted over and over.</li>
+</ul>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md4"></a>
+0.70.0</h2>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md5"></a>
 Added</h2>
 <ul>
 <li><b>Wi-Fi Power Saving</b>, in the "ESP32" section of Project Settings. On (the default, and what every build did before), the radio sleeps between the router's beacons. Off, it stays awake: a device that is plugged in no longer drops off the network for 8 to 100 seconds at a time when it misses beacons, and each reply comes about 100 ms sooner.</li>
@@ -265,7 +301,7 @@ Added</h2>
 <li><b>The editor can touch a board's screen.</b> A board answers the editor's new <span class="tt">device_touch</span> tool: a tap or a drag is played as if a finger did it, so a screen can be tried, and its scrolling measured, from the computer.</li>
 <li><b>A camera on the ESP32-P4</b> (<span class="tt">ESP32CameraSetup</span>, deki-camera): a MIPI-CSI sensor's pictures in RGB565, 1024x600 at 30 a second, made by the chip's own picture processor. It knows the SC2336 sensor, and follows the light and its colour by itself. Needs the <span class="tt">esp_driver_cam</span> and <span class="tt">esp_driver_isp</span> components, which the package now asks for. </li>
 </ul>
-<h2 class="doxsection"><a class="anchor" id="autotoc_md2"></a>
+<h2 class="doxsection"><a class="anchor" id="autotoc_md6"></a>
 Changed</h2>
 <ul>
 <li><b>Pixels drawn beside a DMA copy on the ESP32-P4 are no longer lost.</b> The cache lines a copy starts and ends in are written back whole before they are dropped; a round button could show with a piece cut off. The rule is now in <span class="tt">blit/DmaCacheSync.h</span> and tested off the chip.</li>
@@ -284,7 +320,7 @@ Changed</h2>
 - &lt;strong&gt;The same failed allocation is said once, then every 30 seconds with a
   count.&lt;/strong&gt; Printing it takes the serial port some 30 ms, in which the screen
   stood still: WiFi short of memory made a game stutter.
-@subsection autotoc_md3 Fixed
+@subsection autotoc_md7 Fixed
 - &lt;strong&gt;Switching Logging or Internal Logging now reaches the firmware&lt;/strong&gt; without
   a clean build. The options were read only when the build was configured.
 - &lt;strong&gt;WiFi on a second chip keeps the memory its packets need.&lt;/strong&gt; On a board
@@ -293,19 +329,11 @@ Changed</h2>
   takes 1.5 KB of it: a game of many objects left too little, and a long
   answer from a server never arrived. What no longer fits goes to PSRAM.
 
-@subsection autotoc_md4 0.60.1
-
-@subsection autotoc_md5 Fixed
-- &lt;strong&gt;LilyGO boards build again.&lt;/strong&gt; The screenshot code set a UART console's
-  rate back also on a board whose console is on USB, where that setting does
-  not exist: the T-Deck, T-Deck Plus and T-Display S3 AMOLED stopped with an
-  error since 0.60.0.
-
 이전 릴리스: &lt;a href="<a href="https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md">https://github.com/dekiengine/deki-esp32-integration/blob/master/CHANGELOG.md</a>" &gt;CHANGELOG.md&lt;/a&gt;
 
 &lt;hr&gt;
 
-패키지의 리플렉션 데이터에서 생성했습니다(엔진 0.70.0). 속성 이름은 씬 파일에서 쓰는 키입니다. 이름을 바꿔도 별칭이 유지됩니다(&lt;a href="<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md</a>" &gt;호환성</li>
+패키지의 리플렉션 데이터에서 생성했습니다(엔진 0.71.0). 속성 이름은 씬 파일에서 쓰는 키입니다. 이름을 바꿔도 별칭이 유지됩니다(&lt;a href="<a href="https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md">https://github.com/dekiengine/deki-editor/blob/master/COMPATIBILITY.md</a>" &gt;호환성</li>
 </ul>
 </li>
 </ul>

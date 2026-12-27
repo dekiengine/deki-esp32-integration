@@ -28,6 +28,7 @@ var NAVTREE =
     [ "コンポーネント", "index.html#components", null ],
     [ "機能フラグ", "index.html#feature-flags", null ],
     [ "コンポーネントリファレンス", "index.html#component-reference", [
+      [ "ESP32CameraSetup", "index.html#c-esp32camerasetup", null ],
       [ "ESP32LdoSetup", "index.html#c-esp32ldosetup", null ],
       [ "ESP32QemuDisplaySetup", "index.html#c-esp32qemudisplaysetup", null ],
       [ "ESP32SerialSetup", "index.html#c-esp32serialsetup", null ]
@@ -36,12 +37,14 @@ var NAVTREE =
       [ "ESP32 設定", "index.html#s-esp32-settings", null ]
     ] ],
     [ "変更履歴", "index.html#changelog", [
-      [ "0.70.0", "index.html#autotoc_md0", null ],
+      [ "0.71.0", "index.html#autotoc_md0", null ],
       [ "Added", "index.html#autotoc_md1", null ],
       [ "Changed", "index.html#autotoc_md2", null ],
       [ "Fixed", "index.html#autotoc_md3", null ],
-      [ "0.60.1", "index.html#autotoc_md4", null ],
-      [ "Fixed", "index.html#autotoc_md5", null ]
+      [ "0.70.0", "index.html#autotoc_md4", null ],
+      [ "Added", "index.html#autotoc_md5", null ],
+      [ "Changed", "index.html#autotoc_md6", null ],
+      [ "Fixed", "index.html#autotoc_md7", null ]
     ] ]
   ] ]
 ];

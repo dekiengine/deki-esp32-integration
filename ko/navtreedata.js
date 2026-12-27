@@ -28,6 +28,7 @@ var NAVTREE =
     [ "컴포넌트", "index.html#components", null ],
     [ "기능 플래그", "index.html#feature-flags", null ],
     [ "컴포넌트 레퍼런스", "index.html#component-reference", [
+      [ "ESP32CameraSetup", "index.html#c-esp32camerasetup", null ],
       [ "ESP32LdoSetup", "index.html#c-esp32ldosetup", null ],
       [ "ESP32QemuDisplaySetup", "index.html#c-esp32qemudisplaysetup", null ],
       [ "ESP32SerialSetup", "index.html#c-esp32serialsetup", null ]
@@ -36,12 +37,14 @@ var NAVTREE =
       [ "ESP32 설정", "index.html#s-esp32-settings", null ]
     ] ],
     [ "변경 내역", "index.html#changelog", [
-      [ "0.70.0", "index.html#autotoc_md0", null ],
+      [ "0.71.0", "index.html#autotoc_md0", null ],
       [ "Added", "index.html#autotoc_md1", null ],
       [ "Changed", "index.html#autotoc_md2", null ],
       [ "Fixed", "index.html#autotoc_md3", null ],
-      [ "0.60.1", "index.html#autotoc_md4", null ],
-      [ "Fixed", "index.html#autotoc_md5", null ]
+      [ "0.70.0", "index.html#autotoc_md4", null ],
+      [ "Added", "index.html#autotoc_md5", null ],
+      [ "Changed", "index.html#autotoc_md6", null ],
+      [ "Fixed", "index.html#autotoc_md7", null ]
     ] ]
   ] ]
 ];
