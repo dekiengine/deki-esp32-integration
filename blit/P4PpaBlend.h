@@ -11,6 +11,10 @@
 // into PSRAM, where the CPU's loop takes 80 to 100. It is driven directly
 // (P4PpaFast.h), not through ESP-IDF's driver, whose 85 microseconds a blend
 // is more than a strip of most pictures takes on the CPU.
+//
+// Onto an RGB888 target it takes 24 to 30 ns a pixel, where both cores
+// together take 57 to 72. It also converts large RGB565 pictures there: a
+// 1280x720 one in 21 ms, where both cores take 34.
 
 namespace DekiEsp32::Blit
 {

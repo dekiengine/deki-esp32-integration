@@ -25,8 +25,10 @@ bool PpaBlendRect(const QuadBlit::RectBlend& b)
 {
     // The picture: in memory the PPA's DMA reads (not flash), its rows and the
     // target's a whole number of 32-bit words apart.
-    const int32_t sourceBytes = b.sourceAlpha ? 4 : 2;
-    if (b.sourceStrideBytes <= 0 || (b.sourceStrideBytes & 3) != 0 || (b.targetWidth & 1) != 0 ||
+    const int32_t sourceBytes = b.sourceBytes;
+    const int32_t targetBytes = b.targetRgb888 ? 3 : 2;
+    if (b.sourceStrideBytes <= 0 || (b.sourceStrideBytes & 3) != 0 || b.sourceStrideBytes % sourceBytes != 0 ||
+        ((b.targetWidth * targetBytes) & 3) != 0 ||
         !(esp_ptr_external_ram(b.source) || esp_ptr_internal(b.source)))
     {
         return false;
@@ -71,6 +73,8 @@ bool PpaBlendRect(const QuadBlit::RectBlend& b)
     DekiPpaBlend blend = {};
     blend.sourceInMemory = inMemory;
     blend.sourceAlpha = b.sourceAlpha;
+    blend.rgb888 = b.targetRgb888;
+    blend.sourceBytes = static_cast<uint32_t>(sourceBytes);
     blend.source = b.source;
     blend.sourceWidth = static_cast<uint32_t>(b.sourceStrideBytes / sourceBytes);
     blend.sourceHeight = static_cast<uint32_t>(b.sourceHeight);

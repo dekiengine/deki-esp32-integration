@@ -255,18 +255,23 @@ bool DekiPpaFastBlend(const DekiPpaBlend* b)
     }
     dma2d_dev_t* dma = DMA2D_LL_GET_HW(0);
     ppa_dev_t* ppa = PPA_LL_GET_HW;
-    const ppa_blend_color_mode_t fgMode = b->sourceAlpha ? PPA_BLEND_COLOR_MODE_ARGB8888 : PPA_BLEND_COLOR_MODE_RGB565;
-    const uint32_t fgBytes = b->sourceAlpha ? 4 : 2;
+    const ppa_blend_color_mode_t fgMode = b->sourceBytes == 4   ? PPA_BLEND_COLOR_MODE_ARGB8888
+                                          : b->sourceBytes == 3 ? PPA_BLEND_COLOR_MODE_RGB888
+                                                                : PPA_BLEND_COLOR_MODE_RGB565;
+    const uint32_t fgBytes = b->sourceBytes;
+    const uint32_t fgPbyte = b->sourceBytes == 4   ? DMA2D_DESCRIPTOR_PBYTE_4B0_PER_PIXEL
+                             : b->sourceBytes == 3 ? DMA2D_DESCRIPTOR_PBYTE_3B0_PER_PIXEL
+                                                   : DMA2D_DESCRIPTOR_PBYTE_2B0_PER_PIXEL;
+    const ppa_blend_color_mode_t bgMode = b->rgb888 ? PPA_BLEND_COLOR_MODE_RGB888 : PPA_BLEND_COLOR_MODE_RGB565;
+    const uint32_t bgBytes = b->rgb888 ? 3 : 2;
+    const uint32_t bgPbyte = b->rgb888 ? DMA2D_DESCRIPTOR_PBYTE_3B0_PER_PIXEL : DMA2D_DESCRIPTOR_PBYTE_2B0_PER_PIXEL;
 
     dma2d_descriptor_t* bg = (dma2d_descriptor_t*)(s_Descs);
     dma2d_descriptor_t* fg = (dma2d_descriptor_t*)(s_Descs + DESC_SLOT);
     dma2d_descriptor_t* out = (dma2d_descriptor_t*)(s_Descs + 2 * DESC_SLOT);
-    Describe(bg, b->target, b->targetWidth, b->targetHeight, b->x, b->y, b->width, b->height,
-             DMA2D_DESCRIPTOR_PBYTE_2B0_PER_PIXEL);
-    Describe(fg, b->source, b->sourceWidth, b->sourceHeight, b->sourceX, b->sourceY, b->width, b->height,
-             b->sourceAlpha ? DMA2D_DESCRIPTOR_PBYTE_4B0_PER_PIXEL : DMA2D_DESCRIPTOR_PBYTE_2B0_PER_PIXEL);
-    Describe(out, b->target, b->targetWidth, b->targetHeight, b->x, b->y, b->width, b->height,
-             DMA2D_DESCRIPTOR_PBYTE_2B0_PER_PIXEL);
+    Describe(bg, b->target, b->targetWidth, b->targetHeight, b->x, b->y, b->width, b->height, bgPbyte);
+    Describe(fg, b->source, b->sourceWidth, b->sourceHeight, b->sourceX, b->sourceY, b->width, b->height, fgPbyte);
+    Describe(out, b->target, b->targetWidth, b->targetHeight, b->x, b->y, b->width, b->height, bgPbyte);
     esp_cache_msync(s_Descs, 3 * DESC_SLOT, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
 
     // The blender reads and writes memory, not the cache: what the CPU drew
@@ -276,7 +281,7 @@ bool DekiPpaFastBlend(const DekiPpaBlend* b)
     {
         SyncRows(b->source, b->sourceWidth, b->sourceX, b->sourceY, b->width, b->height, fgBytes, false);
     }
-    SyncRows(b->target, b->targetWidth, b->x, b->y, b->width, b->height, 2, true);
+    SyncRows(b->target, b->targetWidth, b->x, b->y, b->width, b->height, bgBytes, true);
 
     // Each from a reset of the blender and of the channels, as the driver
     // starts each of its own: without the blender's, the first blend from
@@ -313,13 +318,16 @@ bool DekiPpaFastBlend(const DekiPpaBlend* b)
     dma2d_ll_tx_start(dma, s_TxFg);
     dma2d_ll_rx_start(dma, s_Rx);
 
-    ppa_ll_blend_set_rx_bg_color_mode(ppa, PPA_BLEND_COLOR_MODE_RGB565);
+    // An RGB888 target has red first where the blender has blue. Every channel
+    // is blended the same way, so it is left as it is, and the picture has red
+    // first too: an RGB565 one, once it is swapped.
+    ppa_ll_blend_set_rx_bg_color_mode(ppa, bgMode);
     ppa_ll_blend_enable_rx_bg_byte_swap(ppa, false);
     ppa_ll_blend_enable_rx_bg_rgb_swap(ppa, false);
     ppa_ll_blend_configure_rx_bg_alpha(ppa, PPA_ALPHA_FIX_VALUE, 255);
     ppa_ll_blend_set_rx_fg_color_mode(ppa, fgMode);
     ppa_ll_blend_enable_rx_fg_byte_swap(ppa, false);
-    ppa_ll_blend_enable_rx_fg_rgb_swap(ppa, false);
+    ppa_ll_blend_enable_rx_fg_rgb_swap(ppa, b->rgb888 && b->sourceBytes == 2);
     if (b->sourceAlpha)
     {
         // Each pixel's own alpha, times the fade's in 256ths when there is
@@ -337,7 +345,7 @@ bool DekiPpaFastBlend(const DekiPpaBlend* b)
     {
         ppa_ll_blend_configure_rx_fg_alpha(ppa, PPA_ALPHA_FIX_VALUE, b->alpha);
     }
-    ppa_ll_blend_set_tx_color_mode(ppa, PPA_BLEND_COLOR_MODE_RGB565);
+    ppa_ll_blend_set_tx_color_mode(ppa, bgMode);
     ppa_ll_blend_set_block_size(ppa, b->width, b->height);
     // No colour is keyed out: a range no colour is in.
     color_pixel_rgb888_data_t none = { .b = 0x00, .g = 0x00, .r = 0x00 };

@@ -25,8 +25,13 @@ extern "C" {
 
 typedef struct
 {
-    // the picture is ARGB8888; RGB565 otherwise
+    // the picture is four bytes a pixel, the last its alpha
     bool sourceAlpha;
+    // the target is RGB888, red first, and so are the picture's colours,
+    // unless it is RGB565; the target is RGB565 otherwise
+    bool rgb888;
+    // the picture's bytes a pixel: 2 (RGB565), 3 (RGB888) or 4
+    uint32_t sourceBytes;
     // its first pixel
     const void* source;
     // its width in pixels, which is its stride
@@ -34,7 +39,7 @@ typedef struct
     uint32_t sourceHeight;
     // the part blended starts here in it
     uint32_t sourceX, sourceY;
-    // RGB565, on a cache line
+    // on a cache line
     void* target;
     uint32_t targetWidth, targetHeight;
     // where the part goes in it

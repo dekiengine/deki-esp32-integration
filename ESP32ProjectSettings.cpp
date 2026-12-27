@@ -89,7 +89,7 @@ void ApplyDrawingChoices()
         copies = FadeCopyBytes(choices.fadeCopyBytes, psram, fades);
         if (fades)
         {
-            QuadBlit::RegisterRectBlend(&Blit::PpaBlendRect, Blit::kPpaBlendMinPixels, copies);
+            QuadBlit::RegisterRectBlend(&Blit::PpaBlendRect, Blit::kPpaBlendMinPixels, copies, true);
         }
     }
     if (Blit::HasDualCoreRows() || Blit::HasPpaBlend())

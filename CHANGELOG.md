@@ -14,6 +14,10 @@ alongside one that has them.
 - **24-bit pictures over MIPI-DSI** (ESP32-P4), which deki-display's HDMI
   output needs: frame buffers of 24 bits a pixel, and the 2D-DMA swapping red
   and blue as each strip is copied in, about 0.4 ms for 20 rows of 1280.
+- **Hardware fades on 24-bit screens** (ESP32-P4). Measured over HDMI at
+  1280x720, a picture faded over the whole screen takes 25 ms instead of 87 on
+  both cores, and a full-screen 16-bit background 21 instead of 34. Colours are
+  within 3 of 255 of the CPU's.
 
 ## 0.71.0
 

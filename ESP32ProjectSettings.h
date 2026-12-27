@@ -20,14 +20,14 @@ public:
     DEKI_TOOLTIP("Draw on both cores, on a chip that has two free for it (the ESP32-P4): large pictures and whole "
                  "strips are split between them, which suits a game that redraws most of the screen every frame. "
                  "Off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. "
-                 "Hardware Fades works on frames drawn by one core, so a game made of fading pictures is "
-                 "usually faster with this off. The boot log says which a board uses.")
+                 "The boot log says which a board uses.")
     DEKI_EXPORT
     bool drawOnBothCores = true;
 
     DEKI_TOOLTIP("Let the chip's pixel accelerator (the ESP32-P4's PPA) draw pictures that are partly see-through: "
-                 "a fade costs about a fifth of what the processor takes. The pixels are the same to within one "
-                 "step of a colour. It keeps two of the chip's three 2D-DMA send channels and one of its two "
+                 "a fade costs about a fifth of what one core takes, and a third of what both do. On 24-bit screens "
+                 "it also draws large 16-bit pictures. The colours are the same to within one step of a 16-bit "
+                 "colour. It keeps two of the chip's three 2D-DMA send channels and one of its two "
                  "receive channels; turn it off if your own code needs them. Needs 8 MB of PSRAM or more.")
     DEKI_EXPORT
     bool hardwareFades = true;
