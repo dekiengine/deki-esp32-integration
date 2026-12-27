@@ -8,6 +8,13 @@ breaking change bumps the minor across the editor, the engine and every
 package together, so a package with no changes of its own is still released
 alongside one that has them.
 
+## Unreleased
+
+### Added
+- **24-bit pictures over MIPI-DSI** (ESP32-P4), which deki-display's HDMI
+  output needs: frame buffers of 24 bits a pixel, and the 2D-DMA swapping red
+  and blue as each strip is copied in, about 0.4 ms for 20 rows of 1280.
+
 ## 0.71.0
 
 ### Added

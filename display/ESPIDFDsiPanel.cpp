@@ -17,6 +17,7 @@
 #include <soc/soc_caps.h>
 #if SOC_MIPI_DSI_SUPPORTED
 #include <driver/ledc.h>
+#include <esp_async_color_convert.h>
 #include <esp_lcd_mipi_dsi.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
@@ -42,6 +43,9 @@ namespace
 /// given to esp_lcd_panel_draw_bitmap and calls on_frame_buf_complete. So
 /// after Show, the first such call is the end of the refresh that may still
 /// have read the buffer shown before.
+///
+/// A 24-bit panel's pixels are swapped into its frame buffers by the 2D-DMA
+/// (StartSwappedCopy). DSI has no setting for the order of a pixel's bytes.
 class ESPIDFDsiPanel : public DekiDisplay::IDsiPanel
 {
 public:
@@ -63,12 +67,24 @@ public:
         {
             vSemaphoreDelete(m_Refreshed);
         }
+        // Not with a swap still under way (WaitSwap gave up on it): it ends
+        // with this semaphore.
+        if (m_Swapper && esp_async_color_convert_uninstall(m_Swapper) != ESP_OK)
+        {
+            return;
+        }
+        if (m_Swapped)
+        {
+            vSemaphoreDelete(m_Swapped);
+        }
     }
 
     bool Open(const DekiDisplay::DsiPanelConfig& config)
     {
         m_Width = config.width;
         m_Height = config.height;
+        m_24Bit = config.pixels24Bit;
+        m_PixelBytes = m_24Bit ? 3 : 2;
 
         esp_lcd_dsi_bus_config_t bus = {};
         bus.bus_id = 0;
@@ -102,8 +118,11 @@ public:
         dpi.virtual_channel = 0;
         dpi.dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT;
         dpi.dpi_clock_freq_mhz = static_cast<float>(config.pixelClockHz) / 1000000.0f;
-        dpi.in_color_format = LCD_COLOR_FMT_RGB565;
-        dpi.out_color_format = LCD_COLOR_FMT_RGB565;
+        // The same in memory and on the link: chips before revision 3 have one
+        // setting for both.
+        dpi.in_color_format = m_24Bit ? LCD_COLOR_FMT_RGB888 : LCD_COLOR_FMT_RGB565;
+        dpi.out_color_format = dpi.in_color_format;
+        dpi.flags.disable_lp = config.highSpeedBlanking;
         dpi.num_fbs = config.frameBuffers < 1 ? 1 : (config.frameBuffers > 3 ? 3 : config.frameBuffers);
         dpi.video_timing.h_size = static_cast<uint32_t>(config.width);
         dpi.video_timing.v_size = static_cast<uint32_t>(config.height);
@@ -119,7 +138,7 @@ public:
             DEKI_LOG_ERROR("ESPIDFDsiPanel: the video stream could not be set up (%s); %d frame buffer%s of %u KB "
                            "need PSRAM",
                            esp_err_to_name(err), static_cast<int>(dpi.num_fbs), dpi.num_fbs == 1 ? "" : "s",
-                           static_cast<unsigned>(config.width * config.height * 2 / 1024));
+                           static_cast<unsigned>(config.width * config.height * m_PixelBytes / 1024));
             return false;
         }
         // The refresh is the one asked for, whatever clock the chip makes
@@ -282,7 +301,7 @@ public:
 
     bool StartRowsCopy(int32_t index, int32_t y, int32_t rows, const uint8_t* src, int32_t srcStridePixels) override
     {
-        if (index < 0 || index >= m_BufferCount || y < 0 || rows <= 0 || y + rows > m_Height)
+        if (m_24Bit || index < 0 || index >= m_BufferCount || y < 0 || rows <= 0 || y + rows > m_Height)
         {
             return false;
         }
@@ -292,8 +311,34 @@ public:
                            rowBytes, rowBytes, rows, true) != QuadBlit::RectCopyResult::Refused;
     }
 
+    bool Is24Bit() const override { return m_24Bit; }
+
+    bool StartSwappedCopy(int32_t index, int32_t x, int32_t y, int32_t pixels, int32_t rows, const uint8_t* src,
+                          int32_t srcStridePixels) override
+    {
+        if (!m_24Bit || index < 0 || index >= m_BufferCount || x < 0 || y < 0 || pixels <= 0 || rows <= 0 ||
+            x + pixels > m_Width || y + rows > m_Height || srcStridePixels < pixels)
+        {
+            return false;
+        }
+        async_color_convert_request_t r = {};
+        r.src_buffer = src;
+        r.src_stride = static_cast<uint32_t>(srcStridePixels);
+        // The rows from this one on only: the driver writes back the cache
+        // over the whole picture it is given.
+        r.dst_buffer = m_Buffers[index] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
+        r.dst_stride = static_cast<uint32_t>(m_Width);
+        r.dst_x = static_cast<uint32_t>(x);
+        r.copy_width = static_cast<uint32_t>(pixels);
+        r.copy_height = static_cast<uint32_t>(rows);
+        r.src_color_format = ESP_COLOR_FOURCC_RGB24;
+        r.dst_color_format = ESP_COLOR_FOURCC_BGR24;
+        return StartSwap(r);
+    }
+
     void WaitRowsCopy() override
     {
+        WaitSwap();
         m_Rows.Wait(INT32_MAX);
         if (m_Shared)
         {
@@ -309,7 +354,7 @@ public:
             return false;
         }
         // A part longer than a descriptor carries goes as several pieces.
-        constexpr int32_t kPiecePixels = 2016;
+        const int32_t piecePixels = m_24Bit ? 1344 : 2016;
         m_Pieces.clear();
         size_t bytes = 0;
         for (int32_t i = 0; i < count; ++i)
@@ -319,15 +364,16 @@ public:
             {
                 return false;
             }
-            uint8_t* to = m_Buffers[index] + (static_cast<size_t>(p.y) * m_Width + static_cast<size_t>(p.x)) * 2;
-            for (int32_t at = 0; at < p.pixels; at += kPiecePixels)
+            uint8_t* to =
+                m_Buffers[index] + (static_cast<size_t>(p.y) * m_Width + static_cast<size_t>(p.x)) * m_PixelBytes;
+            for (int32_t at = 0; at < p.pixels; at += piecePixels)
             {
-                const int32_t n = std::min(kPiecePixels, p.pixels - at);
-                m_Pieces.push_back(Blit::DmaEngine::Piece{ p.src + static_cast<size_t>(at) * 2,
-                                                           to + static_cast<size_t>(at) * 2,
-                                                           static_cast<uint32_t>(n) * 2 });
+                const int32_t n = std::min(piecePixels, p.pixels - at);
+                m_Pieces.push_back(Blit::DmaEngine::Piece{ p.src + static_cast<size_t>(at) * m_PixelBytes,
+                                                           to + static_cast<size_t>(at) * m_PixelBytes,
+                                                           static_cast<uint32_t>(n * m_PixelBytes) });
             }
-            bytes += static_cast<size_t>(p.pixels) * 2;
+            bytes += static_cast<size_t>(p.pixels) * m_PixelBytes;
         }
         // A few pixels are there sooner by the CPU than the copy is set up.
         if (bytes < kPartsMinBytes)
@@ -359,7 +405,7 @@ public:
         {
             return false;
         }
-        const size_t rowBytes = static_cast<size_t>(m_Width) * 2;
+        const size_t rowBytes = static_cast<size_t>(m_Width) * m_PixelBytes;
         const size_t at = static_cast<size_t>(y) * rowBytes;
         if (m_Rows.Copy(m_Buffers[from] + at, rowBytes, m_Buffers[to] + at, rowBytes, rowBytes, rows, true) ==
             QuadBlit::RectCopyResult::Refused)
@@ -378,6 +424,25 @@ public:
         {
             return false;
         }
+        if (m_24Bit)
+        {
+            if (dstStride % 3 != 0 || dstStride < static_cast<size_t>(pixels) * 3)
+            {
+                return false;
+            }
+            WaitRowsCopy();
+            async_color_convert_request_t r = {};
+            r.src_buffer = m_Buffers[from] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
+            r.src_stride = static_cast<uint32_t>(m_Width);
+            r.src_x = static_cast<uint32_t>(x);
+            r.dst_buffer = dst;
+            r.dst_stride = static_cast<uint32_t>(dstStride / 3);
+            r.copy_width = static_cast<uint32_t>(pixels);
+            r.copy_height = static_cast<uint32_t>(rows);
+            r.src_color_format = ESP_COLOR_FOURCC_BGR24;
+            r.dst_color_format = ESP_COLOR_FOURCC_RGB24;
+            return StartSwap(r) && WaitSwap();
+        }
         const size_t rowBytes = static_cast<size_t>(m_Width) * 2;
         const uint8_t* src = m_Buffers[from] + static_cast<size_t>(y) * rowBytes + static_cast<size_t>(x) * 2;
         if (m_Rows.Copy(src, rowBytes, dst, dstStride, static_cast<size_t>(pixels) * 2, rows, false) ==
@@ -390,6 +455,80 @@ public:
     }
 
 private:
+    // Starts `r`, once the copy before it has ended. Its pictures are as high
+    // as what is copied. False, having started nothing, when it cannot.
+    bool StartSwap(async_color_convert_request_t& r)
+    {
+        WaitRowsCopy();
+        if (m_SwapFailed)
+        {
+            return false;
+        }
+        if (!m_Swapper)
+        {
+            async_color_convert_config_t config = {};
+            // One at a time, and one spare: the driver takes a transfer back
+            // just after it has said that it ended.
+            config.backlog = 2;
+            m_Swapped = m_Swapped ? m_Swapped : xSemaphoreCreateBinary();
+            const esp_err_t err =
+                m_Swapped ? esp_async_color_convert_install_dma2d(&config, &m_Swapper) : ESP_ERR_NO_MEM;
+            if (err != ESP_OK)
+            {
+                m_Swapper = nullptr;
+                m_SwapFailed = true;
+                DEKI_LOG_WARNING("ESPIDFDsiPanel: no 2D-DMA to swap pixels with (%s); the CPU does, slowly",
+                                 esp_err_to_name(err));
+                return false;
+            }
+        }
+        r.src_height = r.copy_height;
+        r.dst_height = r.copy_height;
+        const esp_err_t err = esp_async_color_convert(m_Swapper, &r, &OnSwapped, this);
+        if (err != ESP_OK)
+        {
+            m_SwapFailed = true;
+            DEKI_LOG_WARNING("ESPIDFDsiPanel: the 2D-DMA took no swap (%s); the CPU does them from now on, slowly",
+                             esp_err_to_name(err));
+            return false;
+        }
+        m_Swapping = true;
+        return true;
+    }
+
+    // Waits for the swap under way, if there is one. False when it did not
+    // end: no other is started then.
+    bool WaitSwap()
+    {
+        if (!m_Swapping)
+        {
+            return true;
+        }
+        m_Swapping = false;
+        // A whole frame from PSRAM to PSRAM takes 40 ms.
+        if (xSemaphoreTake(m_Swapped, pdMS_TO_TICKS(500)) == pdTRUE)
+        {
+            return true;
+        }
+        m_SwapFailed = true;
+        DEKI_LOG_ERROR("ESPIDFDsiPanel: a swap by the 2D-DMA did not end; the CPU does them from now on, slowly");
+        return false;
+    }
+
+    static bool IRAM_ATTR OnSwapped(async_color_convert_handle_t, async_color_convert_event_data_t*, void* ctx)
+    {
+        BaseType_t woken = pdFALSE;
+        xSemaphoreGiveFromISR(static_cast<ESPIDFDsiPanel*>(ctx)->m_Swapped, &woken);
+        return woken == pdTRUE;
+    }
+
+    // Swapping pixels for a 24-bit panel (StartSwap), started on first use.
+    async_color_convert_handle_t m_Swapper = nullptr;
+    // given at the end of a swap
+    SemaphoreHandle_t m_Swapped = nullptr;
+    bool m_Swapping = false;
+    bool m_SwapFailed = false;
+
     static constexpr ledc_timer_bit_t kBacklightBits = LEDC_TIMER_11_BIT;
 
     // Strips and kept rows into the frame buffers, by DMA where the chip has
@@ -433,6 +572,9 @@ private:
     esp_lcd_panel_handle_t m_Panel = nullptr;
     int32_t m_Width = 0;
     int32_t m_Height = 0;
+    // The frame buffers hold 24 bits a pixel, and what they take.
+    bool m_24Bit = false;
+    int32_t m_PixelBytes = 2;
     uint8_t* m_Buffers[3] = { nullptr, nullptr, nullptr };
     int32_t m_BufferCount = 0;
     bool m_BacklightPwm = false;
