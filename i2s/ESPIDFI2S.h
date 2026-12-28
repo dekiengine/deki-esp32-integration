@@ -34,6 +34,7 @@ public:
 private:
     int m_PinBCLK = -1;
     int m_PinLRCLK = -1;
+    int m_PinMCLK = -1;
     int m_PinDOUT = -1;
     int m_Port = 0;
     int m_SampleRate = 16000;

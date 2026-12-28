@@ -18,6 +18,7 @@ void ESPIDFI2S::Configure(const Deki::PackageConfig& config)
 {
     m_PinBCLK = config.GetPin("BCLK", -1);
     m_PinLRCLK = config.GetPin("LRCLK", -1);
+    m_PinMCLK = config.GetPin("MCLK", -1);
     m_PinDOUT = config.GetPin("DOUT", -1);
     m_Port = config.GetInt("i2sPort", 0);
     m_SampleRate = config.GetInt("sampleRate", 16000);
@@ -55,7 +56,7 @@ bool ESPIDFI2S::Initialize()
         .clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(static_cast<uint32_t>(m_SampleRate)),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(bits, slot),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
+            .mclk = m_PinMCLK >= 0 ? static_cast<gpio_num_t>(m_PinMCLK) : I2S_GPIO_UNUSED,
             .bclk = static_cast<gpio_num_t>(m_PinBCLK),
             .ws   = static_cast<gpio_num_t>(m_PinLRCLK),
             .dout = static_cast<gpio_num_t>(m_PinDOUT),

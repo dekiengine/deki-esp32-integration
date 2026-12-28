@@ -15,6 +15,7 @@ alongside one that has them.
   step, on the high-speed USB port and through hubs, low-speed ones included.
   The build brings in Espressif's `usb` (1.7) and `usb_host_hid` only for a game
   that has the step. They take about 15 KB of internal RAM.
+- A master clock on I2S, for the chips that need one: deki-i2s's `MCLK` pin.
 - **24-bit pictures over MIPI-DSI** (ESP32-P4), which deki-display's HDMI
   output needs: frame buffers of 24 bits a pixel, and the 2D-DMA swapping red
   and blue as each strip is copied in, about 0.4 ms for 20 rows of 1280.
