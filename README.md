@@ -45,6 +45,10 @@ chips:
   firmware boards ship on their WiFi chip; a project can pin another version
   in `deki-packages.json`'s `dependencies`. Bluetooth is not available.
 - No QEMU.
+- USB keyboards and mice, with deki-input's USB Keyboard and Mouse step in the
+  boot scene. They go on the high-speed USB port, straight or through hubs;
+  the USB Serial/JTAG port stays the console's. The port runs at full speed,
+  because Espressif's USB host reaches no keyboard through a high-speed hub.
 - Large blits draw their lower rows on the second core, and large plain copies (a map's view into the frame) go to the AXI DMA, which does not read the destination before writing it as the CPU's cache does. A copy over whole rows of the frame goes on while the game draws, each blit waiting only for the rows it touches.
 - Pictures drawn partly see-through (fades) are blended by its pixel
   accelerator, the PPA, at about a fifth of one core's cost, when the

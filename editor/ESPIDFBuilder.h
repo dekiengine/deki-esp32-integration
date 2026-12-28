@@ -92,6 +92,8 @@ private:
     // This build's WiFi goes through the board's WiFi chip (esp_hosted), set
     // by GenerateMainCMakeLists for the files generated after it.
     bool m_HostedWifi = false;
+    // This build has USB keyboards and mice, set beside it.
+    bool m_UsbHid = false;
 
     ESPIDFExecContext MakeExecContext();
 

@@ -457,6 +457,43 @@ TEST_F(ESPIDFBuildFilesTest, AP4ReachesWifiThroughTheBoardsWifiChipOnlyWhenTheGa
     EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "esp_hosted"));
 }
 
+// A P4 game with the USB keyboard and mouse step gets Espressif's USB host
+// library; any other game, and any other chip, carries none of it.
+TEST_F(ESPIDFBuildFilesTest, TheUsbHostComesInOnlyForAP4GameThatUsesIt)
+{
+    const fs::path input = m_Project / "packages" / "deki-input";
+    fs::create_directories(input);
+    std::ofstream(input / "package.json")
+        << R"({"id":"deki-input","buildDefine":"DEKI_PACKAGE_INPUT","requires":[],"features":[)"
+           R"({"id":"usb_keyboard_mouse","displayName":"USB","buildDefine":"DEKI_FEATURE_INPUT_USB_KEYBOARD_MOUSE",)"
+           R"("defaultEnabled":true,"componentTypes":["UsbKeyboardMouseComponent"]}]})";
+    const fs::path build = builder.GetBuildDirectory(m_Project.string());
+    const PlatformConfig p4 = Board("esp32p4");
+
+    // No scene has the step.
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, { "DEKI_PACKAGE_INPUT" }));
+    EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "espressif/usb"));
+
+    fs::create_directories(m_Project / "assets");
+    std::ofstream(m_Project / "assets" / "usb.scene")
+        << R"({"formatVersion":1,"objects":[{"id":1,"name":"USB","children":[],"components":[)"
+           R"({"type":"DekiInput::UsbKeyboardMouseComponent","properties":{}}]}]})";
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, { "DEKI_PACKAGE_INPUT" }));
+    const std::string manifest = ReadFile(build / "main" / "idf_component.yml");
+    EXPECT_TRUE(Contains(manifest, "espressif/usb:")) << manifest;
+    EXPECT_TRUE(Contains(manifest, "espressif/usb_host_hid:")) << manifest;
+    EXPECT_TRUE(Contains(ReadFile(build / p4.id / "sdkconfig.defaults"), "CONFIG_USB_HOST_HUBS_SUPPORTED=y\n"));
+
+    // Without deki-input in the game.
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, {}));
+    EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "espressif/usb"));
+    EXPECT_FALSE(Contains(ReadFile(build / p4.id / "sdkconfig.defaults"), "USB_HOST"));
+
+    // On a chip whose USB port is its console's.
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), Board("esp32s3"), { "DEKI_PACKAGE_INPUT" }));
+    EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "espressif/usb"));
+}
+
 // --- What triggers a rebuild, and what does not ---
 
 TEST_F(ESPIDFBuildFilesTest, GeneratingAgainWithNothingNewWritesNothing)

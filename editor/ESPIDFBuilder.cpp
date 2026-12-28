@@ -258,6 +258,13 @@ static constexpr const char* kFirmwareProjectName = "DekiGame";
 static constexpr const char* kEspHosted = "espressif/esp_hosted";
 static constexpr const char* kEspHostedVersion = "~3.1.0";
 
+// Espressif's USB host library and its keyboard and mouse driver. 1.7 is the
+// first that waits long enough after a hub resets a port.
+static constexpr const char* kUsbHost = "espressif/usb";
+static constexpr const char* kUsbHostVersion = "^1.7.0";
+static constexpr const char* kUsbHidHost = "espressif/usb_host_hid";
+static constexpr const char* kUsbHidHostVersion = "^1.3.0";
+
 // Chips with WiFi of their own; the others reach it through a WiFi chip.
 static bool HasOwnWifi(const std::string& idfTarget)
 {
@@ -1368,6 +1375,16 @@ bool ESPIDFBuilder::GenerateBuildFiles(const std::string& projectPath, const Pla
             file << "    version: \"" << (pinned != depOverrides.end() ? pinned->second : kEspHostedVersion)
                  << "\"\n";
         }
+        if (m_UsbHid)
+        {
+            for (const auto& [name, version] :
+                 { std::pair(kUsbHost, kUsbHostVersion), std::pair(kUsbHidHost, kUsbHidHostVersion) })
+            {
+                const auto pinned = depOverrides.find(name);
+                file << "  " << name << ":\n";
+                file << "    version: \"" << (pinned != depOverrides.end() ? pinned->second : version) << "\"\n";
+            }
+        }
         for (const auto& dep : EditorSettings::GetPlatformDependencies("espidf", depOverrides))
         {
             file << "  " << dep.name << ":\n";
@@ -1682,6 +1699,12 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
     {
         DEKI_LOG_WARNING("%s", w.c_str());
     }
+
+    // USB keyboards and mice: Espressif's USB host library, only for a game
+    // with their boot step, and only on the P4. The S2's and S3's USB port is
+    // also the one their console is on.
+    const FeatureDecision* usbHid = strip.Find("deki-input", "usb_keyboard_mouse");
+    m_UsbHid = GetIdfTarget(config) == "esp32p4" && activeIds.count("deki-input") > 0 && usbHid && usbHid->on;
 
     // The REQUIRES list: platform config plus the active packages' ESP-IDF
     // deps. Not named `requires`: that is a keyword since C++20, and ESP-IDF
@@ -2162,6 +2185,13 @@ bool ESPIDFBuilder::GenerateSdkConfigDefaults(const std::string& boardPath, cons
         {
             file << line << "\n";
         }
+    }
+
+    // USB keyboards and mice (see GenerateMainCMakeLists), hubs included.
+    if (m_UsbHid)
+    {
+        file << "\n# USB host\n";
+        file << "CONFIG_USB_HOST_HUBS_SUPPORTED=y\n";
     }
 
     // The board's own options, last so they override anything chosen above.

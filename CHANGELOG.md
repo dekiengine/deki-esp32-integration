@@ -11,6 +11,10 @@ alongside one that has them.
 ## Unreleased
 
 ### Added
+- **USB keyboards and mice** (ESP32-P4), for deki-input's USB Keyboard and Mouse
+  step, on the high-speed USB port and through hubs, low-speed ones included.
+  The build brings in Espressif's `usb` (1.7) and `usb_host_hid` only for a game
+  that has the step. They take about 15 KB of internal RAM.
 - **24-bit pictures over MIPI-DSI** (ESP32-P4), which deki-display's HDMI
   output needs: frame buffers of 24 bits a pixel, and the 2D-DMA swapping red
   and blue as each strip is copied in, about 0.4 ms for 20 rows of 1280.
