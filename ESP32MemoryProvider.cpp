@@ -181,7 +181,11 @@ size_t ESP32MemoryProvider::GetAvailable(Memory::Region region) const
 // picture by DMA came down to 5 KB in use, and dropped packets when many came at
 // once: the connection went. SPIRAM_MALLOC_RESERVE_INTERNAL does not help: malloc may use
 // that reserve too.
-#if CONFIG_ESP_HOSTED
+//
+// An ESP32-P4 without it needs the room as well: its picture moves by DMA, and
+// USB asks for more each time something is plugged in. With 16 KB left a scene of
+// a few hundred objects left 1 KB, and USB could not open what was plugged in.
+#if CONFIG_ESP_HOSTED || CONFIG_IDF_TARGET_ESP32P4
 static constexpr size_t kRawInternalHeadroom = 64 * 1024;
 #else
 static constexpr size_t kRawInternalHeadroom = 16 * 1024;

@@ -29,6 +29,12 @@ alongside one that has them.
   both cores, and a full-screen 16-bit background 21 instead of 34. Colours are
   within 3 of 255 of the CPU's.
 
+### Fixed
+- **USB on an ESP32-P4 no longer runs out of memory beside a big scene.** 64 KB of
+  the memory DMA reaches is left to the drivers on every ESP32-P4, as it was with
+  Wi-Fi on a second chip: with 16 KB, a scene of a few hundred objects left 1 KB,
+  and USB could not open what was plugged in (`HCD Pipe alloc error`).
+
 ## 0.71.0
 
 ### Added
