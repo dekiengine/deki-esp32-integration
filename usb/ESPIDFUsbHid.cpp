@@ -16,6 +16,7 @@
 #include <usb/usb_host.h>
 
 #include <algorithm>
+#include <memory>
 
 namespace DekiEsp32
 {
@@ -30,6 +31,18 @@ constexpr UBaseType_t kReportQueue = 64;
 constexpr UBaseType_t kTaskPriority = 5;
 constexpr uint32_t kTaskStack = 4096;
 
+// No keyboard or mouse sends longer reports.
+constexpr size_t kLongestReport = 64;
+
+class UsbHid;
+
+// A keyboard or mouse that was opened: what its callback is given.
+struct OpenedDevice
+{
+    UsbHid* host;
+    DekiInput::UsbMouseFormat mouse;
+};
+
 // What the driver's own task is asked to do with a device: opening one waits
 // for its answers, which the driver's callbacks must not do.
 struct Request
@@ -41,6 +54,8 @@ struct Request
         Restart,
         Close
     } what;
+    // The one to close.
+    OpenedDevice* device = nullptr;
 };
 
 #if !defined(USB_DWC_HAL_INIT_HAS_CONFIG)
@@ -59,16 +74,13 @@ class UsbHid : public DekiInput::IUsbHidHost
 {
 public:
     bool Start(const DekiInput::UsbHostSettings& settings) override;
-    bool TakeReport(UsbHidReport& out) override
-    {
-        return m_Reports && xQueueReceive(m_Reports, &out, 0) == pdTRUE;
-    }
+    bool TakeReport(UsbHidReport& out) override { return m_Reports && xQueueReceive(m_Reports, &out, 0) == pdTRUE; }
 
 private:
     static void LibraryTask(void*);
     static void DeviceTask(void* self);
     static void OnDevice(hid_host_device_handle_t handle, hid_host_driver_event_t event, void* self);
-    static void OnReport(hid_host_device_handle_t handle, hid_host_interface_event_t event, void* self);
+    static void OnReport(hid_host_device_handle_t handle, hid_host_interface_event_t event, void* device);
 
     void Open(hid_host_device_handle_t handle);
     void Post(const UsbHidReport& report);
@@ -84,8 +96,7 @@ UsbHidReport ReportFrom(const hid_host_dev_params_t& params)
 {
     UsbHidReport report;
     report.device = static_cast<uint16_t>((params.addr << 8) | params.iface_num);
-    report.kind =
-        params.proto == HID_PROTOCOL_KEYBOARD ? UsbHidReport::Kind::Keyboard : UsbHidReport::Kind::Mouse;
+    report.kind = params.proto == HID_PROTOCOL_KEYBOARD ? UsbHidReport::Kind::Keyboard : UsbHidReport::Kind::Mouse;
     return report;
 }
 
@@ -202,7 +213,10 @@ void UsbHid::DeviceTask(void* self)
                 hid_host_device_stop(request.handle);
                 hid_host_device_start(request.handle);
                 break;
-            case Request::What::Close: hid_host_device_close(request.handle); break;
+            case Request::What::Close:
+                hid_host_device_close(request.handle);
+                delete request.device;
+                break;
         }
     }
 }
@@ -232,13 +246,29 @@ void UsbHid::Open(hid_host_device_handle_t handle)
     }
     const char* what = params.proto == HID_PROTOCOL_KEYBOARD ? "keyboard" : "mouse";
 
+    auto device = std::make_unique<OpenedDevice>(OpenedDevice{ this, {} });
     hid_host_device_config_t config = {};
     config.callback = OnReport;
-    config.callback_arg = this;
+    config.callback_arg = device.get();
     esp_err_t error = hid_host_device_open(handle, &config);
     if (error == ESP_OK)
     {
-        error = hid_class_request_set_protocol(handle, HID_REPORT_PROTOCOL_BOOT);
+        // Its callback's from here on, until it is unplugged.
+        OpenedDevice& opened = *device.release();
+        // A keyboard speaks the boot protocol. A mouse has no wheel in that
+        // one, so it speaks its own when its description can be followed.
+        hid_report_protocol_t protocol = HID_REPORT_PROTOCOL_BOOT;
+        if (params.proto == HID_PROTOCOL_MOUSE)
+        {
+            size_t length = 0;
+            const uint8_t* description = hid_host_get_report_descriptor(handle, &length);
+            if (description && opened.mouse.Read(description, length))
+            {
+                protocol = HID_REPORT_PROTOCOL_REPORT;
+            }
+            DEKI_LOG_INFO("USB: the mouse has %s", opened.mouse.HasWheel() ? "a wheel" : "no wheel that can be read");
+        }
+        error = hid_class_request_set_protocol(handle, protocol);
         if (error == ESP_OK && params.proto == HID_PROTOCOL_KEYBOARD)
         {
             // Reports only when a key changes. One that cannot sends the
@@ -263,9 +293,10 @@ void UsbHid::Open(hid_host_device_handle_t handle)
     Post(first);
 }
 
-void UsbHid::OnReport(hid_host_device_handle_t handle, hid_host_interface_event_t event, void* self)
+void UsbHid::OnReport(hid_host_device_handle_t handle, hid_host_interface_event_t event, void* device)
 {
-    auto& me = *static_cast<UsbHid*>(self);
+    auto& opened = *static_cast<OpenedDevice*>(device);
+    UsbHid& me = *opened.host;
     hid_host_dev_params_t params = {};
     if (hid_host_device_get_params(handle, &params) != ESP_OK)
     {
@@ -276,11 +307,20 @@ void UsbHid::OnReport(hid_host_device_handle_t handle, hid_host_interface_event_
     {
         case HID_HOST_INTERFACE_EVENT_INPUT_REPORT:
         {
+            uint8_t data[kLongestReport];
             size_t length = 0;
-            if (hid_host_device_get_raw_input_report_data(handle, report.bytes, sizeof(report.bytes), &length) ==
-                ESP_OK)
+            if (hid_host_device_get_raw_input_report_data(handle, data, sizeof(data), &length) != ESP_OK)
+            {
+                break;
+            }
+            if (report.kind == UsbHidReport::Kind::Keyboard)
             {
                 report.length = static_cast<uint8_t>(std::min(length, sizeof(report.bytes)));
+                std::copy(data, data + report.length, report.bytes);
+                me.Post(report);
+            }
+            else if (opened.mouse.Translate(data, length, report))
+            {
                 me.Post(report);
             }
             break;
@@ -295,7 +335,7 @@ void UsbHid::OnReport(hid_host_device_handle_t handle, hid_host_interface_event_
         {
             report.kind = UsbHidReport::Kind::Gone;
             me.Post(report);
-            const Request request{ handle, Request::What::Close };
+            const Request request{ handle, Request::What::Close, &opened };
             xQueueSend(me.m_Requests, &request, 0);
             DEKI_LOG_INFO("USB: %s unplugged", params.proto == HID_PROTOCOL_KEYBOARD ? "keyboard" : "mouse");
             break;

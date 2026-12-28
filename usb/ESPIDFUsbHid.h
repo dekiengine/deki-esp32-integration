@@ -10,7 +10,9 @@
 #if defined(CONFIG_IDF_TARGET_ESP32P4)
 #define DEKI_ESP32_HAS_USB_HID 1
 
-#include "UsbHidHost.h"  // from deki-input
+// From deki-input.
+#include "UsbHidHost.h"
+#include "UsbMouseFormat.h"
 
 namespace DekiEsp32
 {

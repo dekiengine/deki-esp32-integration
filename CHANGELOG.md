@@ -13,6 +13,7 @@ alongside one that has them.
 ### Added
 - **USB keyboards and mice** (ESP32-P4), for deki-input's USB Keyboard and Mouse
   step, on the high-speed USB port and through hubs, low-speed ones included.
+  A mouse's wheel is found in its own description.
   The build brings in Espressif's `usb` (1.7) and `usb_host_hid` only for a game
   that has the step. They take about 15 KB of internal RAM.
 - A master clock on I2S, for the chips that need one: deki-i2s's `MCLK` pin.
