@@ -494,6 +494,36 @@ TEST_F(ESPIDFBuildFilesTest, TheUsbHostComesInOnlyForAP4GameThatUsesIt)
     EXPECT_FALSE(Contains(ReadFile(build / "main" / "idf_component.yml"), "espressif/usb"));
 }
 
+// The same for ESP-IDF's Ethernet driver and the Ethernet step.
+TEST_F(ESPIDFBuildFilesTest, TheEthernetDriverComesInOnlyForAP4GameThatUsesIt)
+{
+    const fs::path ethernet = m_Project / "packages" / "deki-ethernet";
+    fs::create_directories(ethernet);
+    std::ofstream(ethernet / "package.json")
+        << R"({"id":"deki-ethernet","buildDefine":"DEKI_PACKAGE_ETHERNET","requires":[],"features":[)"
+           R"({"id":"ethernet","displayName":"Ethernet","buildDefine":"DEKI_FEATURE_ETHERNET",)"
+           R"("defaultEnabled":true,"componentTypes":["EthernetComponent"]}]})";
+    const fs::path cmake = builder.GetBuildDirectory(m_Project.string()) / fs::path("main") / "CMakeLists.txt";
+    const PlatformConfig p4 = Board("esp32p4");
+
+    // No scene has the step.
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, { "DEKI_PACKAGE_ETHERNET" }));
+    EXPECT_FALSE(Contains(ReadFile(cmake), "esp_eth"));
+
+    fs::create_directories(m_Project / "assets");
+    std::ofstream(m_Project / "assets" / "net.scene")
+        << R"({"formatVersion":1,"objects":[{"id":1,"name":"Net","children":[],"components":[)"
+           R"({"type":"DekiEthernet::EthernetComponent","properties":{}}]}]})";
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, { "DEKI_PACKAGE_ETHERNET" }));
+    EXPECT_TRUE(Contains(ReadFile(cmake), " esp_eth\n") || Contains(ReadFile(cmake), " esp_eth "));
+
+    // Without deki-ethernet in the game, and on a chip without the driver.
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), p4, {}));
+    EXPECT_FALSE(Contains(ReadFile(cmake), "esp_eth"));
+    ASSERT_TRUE(builder.GenerateBuildFiles(m_Project.string(), Board("esp32s3"), { "DEKI_PACKAGE_ETHERNET" }));
+    EXPECT_FALSE(Contains(ReadFile(cmake), "esp_eth"));
+}
+
 // --- What triggers a rebuild, and what does not ---
 
 TEST_F(ESPIDFBuildFilesTest, GeneratingAgainWithNothingNewWritesNothing)

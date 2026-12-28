@@ -1717,6 +1717,13 @@ bool ESPIDFBuilder::GenerateMainCMakeLists(const std::string& mainPath, const st
             idfRequires += " " + lib;
         }
     }
+    // ESP-IDF's Ethernet driver, only for a game with an Ethernet step, and
+    // only on the P4, the one chip whose driver Deki has.
+    const FeatureDecision* ethernet = strip.Find("deki-ethernet", "ethernet");
+    if (GetIdfTarget(config) == "esp32p4" && activeIds.count("deki-ethernet") > 0 && ethernet && ethernet->on)
+    {
+        idfRequires += " esp_eth";
+    }
     for (const auto& pkg : allPackages)
     {
         if (activeIds.count(pkg.id) == 0)

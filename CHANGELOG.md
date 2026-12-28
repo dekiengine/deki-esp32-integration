@@ -11,6 +11,10 @@ alongside one that has them.
 ## Unreleased
 
 ### Added
+- **Ethernet** (ESP32-P4), for deki-ethernet's Ethernet step: the chip's own
+  controller with any Ethernet chip on RMII. The build brings in ESP-IDF's
+  `esp_eth` only for a game that has the step. A game with it starts the same
+  with or without a cable.
 - **USB keyboards and mice** (ESP32-P4), for deki-input's USB Keyboard and Mouse
   step, on the high-speed USB port and through hubs, low-speed ones included.
   A mouse's wheel is found in its own description.

@@ -49,6 +49,9 @@ chips:
   boot scene. They go on the high-speed USB port, straight or through hubs;
   the USB Serial/JTAG port stays the console's. The port runs at full speed,
   because Espressif's USB host reaches no keyboard through a high-speed hub.
+- Ethernet, with deki-ethernet's Ethernet step in the boot scene: the chip's own
+  controller and an Ethernet chip on RMII that sends it the 50 MHz clock. The
+  classic ESP32's controller has no driver here yet.
 - Large blits draw their lower rows on the second core, and large plain copies (a map's view into the frame) go to the AXI DMA, which does not read the destination before writing it as the CPU's cache does. A copy over whole rows of the frame goes on while the game draws, each blit waiting only for the rows it touches.
 - Pictures drawn partly see-through (fades) are blended by its pixel
   accelerator, the PPA, at about a fifth of one core's cost, when the

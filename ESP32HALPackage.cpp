@@ -59,6 +59,7 @@
 #include "DekiHttp.h"  // from deki-http
 #include "power/ESPIDFPower.h"
 #include "usb/ESPIDFUsbHid.h"
+#include "ethernet/ESPIDFEthernet.h"
 #include <deki/providers/Power.h>
 #endif
 
@@ -110,6 +111,11 @@ struct ESP32BackendInit
 #if defined(DEKI_ESP32_HAS_USB_HID)
         // USB keyboards and mice. Started by their boot step.
         DekiInput::UsbHidHost::SetCurrent(ESPIDFUsbHid());
+#endif
+
+#if defined(DEKI_ESP32_HAS_ETHERNET)
+        // Wired network. Started by its boot step.
+        DekiEthernet::EthernetPort::SetCurrent(ESPIDFEthernet());
 #endif
 
         // WiFi: one active driver. Like the rest of this block, it is never
