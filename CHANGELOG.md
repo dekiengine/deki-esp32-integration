@@ -29,8 +29,16 @@ alongside one that has them.
   both cores, and a full-screen 16-bit background 21 instead of 34. Colours are
   within 3 of 255 of the CPU's.
 
+- **Large pictures of 256 colours on an ESP32-P4** draw with its vector
+  instructions, from rows its DMA brings into internal RAM ahead of them, on both
+  cores while the strip before is sent. A board-sized picture slides over a
+  1280x720 screen in 24 bits at 60 fps.
+- **A frozen board restarts by itself** after 10 seconds, by the chip's own
+  watchdog, which has its own clock. **Restart When Frozen** in the ESP32 section
+  of Project Settings turns it off. Long loads do not count as a freeze.
+
 ### Fixed
-- **USB on an ESP32-P4 no longer runs out of memory beside a big scene.** 64 KB of
+- **USB on an ESP32-P4 no longer runs out of memory beside a big scene.** 96 KB of
   the memory DMA reaches is left to the drivers on every ESP32-P4, as it was with
   Wi-Fi on a second chip: with 16 KB, a scene of a few hundred objects left 1 KB,
   and USB could not open what was plugged in (`HCD Pipe alloc error`).

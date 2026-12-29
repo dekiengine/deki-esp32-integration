@@ -259,3 +259,25 @@ TEST(DmaCacheSync, NeighboursGoInOneCallAndFarOnesApart)
     SyncCacheForPieces(far, 2, apart, 1024);
     EXPECT_EQ(apart.drops, 2);
 }
+
+// A copy that replaces every byte of its lines leaves nothing of the CPU's to
+// write back there; a gap between two rows does.
+TEST(DmaCacheSync, LinesReplacedWholeAreDroppedAndNotWrittenBack)
+{
+    ModelCache cache;
+    const size_t to = kBytes / 2;
+    cache.CpuWrite(to + 5, 77);
+    const Piece whole[2] = { { cache.At(0), cache.At(to), kLine }, { cache.At(kLine), cache.At(to + kLine), kLine } };
+    SyncCacheForPieces(whole, 2, cache);
+    // the sources only
+    EXPECT_EQ(cache.writeBacks, 1);
+    EXPECT_EQ(cache.drops, 1);
+
+    ModelCache gap;
+    gap.CpuWrite(to + kLine + 5, 77);
+    const Piece apart[2] = { { gap.At(0), gap.At(to), kLine }, { gap.At(kLine), gap.At(to + 2 * kLine), kLine } };
+    SyncCacheForPieces(apart, 2, gap);
+    EXPECT_EQ(gap.writeBacks, 2);
+    EXPECT_EQ(gap.lostWrites, 0);
+    EXPECT_EQ(gap.CpuRead(to + kLine + 5), 77);
+}

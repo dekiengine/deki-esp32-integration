@@ -159,6 +159,7 @@
       "esp_driver_gpio",
       "esp_driver_uart",
       "esp_hal_usb",
+      "esp_hal_wdt",
       "esp_driver_i2c",
       "esp_driver_i2s",
       "esp_driver_cam",

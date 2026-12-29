@@ -58,6 +58,20 @@ bool ReadWifiPowerSaving()
     return saving;
 }
 
+bool ReadRestartWhenFrozen()
+{
+    bool restart = true;
+    if (const auto* settings = Deki::SettingsRegistry::Instance().Get<ESP32ProjectSettings>())
+    {
+        restart = settings->restartWhenFrozen;
+    }
+    else
+    {
+        Deki::ProjectSettings::ReadPackageSettingBool("ESP32", "restartWhenFrozen", restart);
+    }
+    return restart;
+}
+
 size_t FadeCopyBytes(size_t wanted, size_t psram, bool& fades)
 {
     fades = psram >= 8u * 1024u * 1024u;
@@ -75,6 +89,7 @@ void ApplyDrawingChoices()
     if (bothCores)
     {
         QuadBlit::RegisterParallelRows(&Blit::DualCoreRows, Blit::kDualCoreMinPixels);
+        QuadBlit::RegisterSharedRows(&Blit::SharedCoreRows);
     }
 
     // ESP32-P4: faded pictures by its blender (blit/P4PpaBlend.cpp). A

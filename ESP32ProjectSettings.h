@@ -44,6 +44,11 @@ public:
                  "network for seconds at a time when it misses beacons. Turn it off on a device that is plugged in.")
     DEKI_EXPORT
     bool wifiPowerSaving = true;
+
+    DEKI_TOOLTIP("Restart the board by itself when it has been frozen for 10 seconds, as its reset button would. "
+                 "Loading for longer than that is fine: only a board that has stopped altogether counts.")
+    DEKI_EXPORT
+    bool restartWhenFrozen = true;
 };
 
 /// ESP32ProjectSettings as this build has it.
@@ -60,6 +65,10 @@ DrawingChoices ReadDrawingChoices();
 /// Whether the Wi-Fi radio sleeps between beacons (Wi-Fi Power Saving). Read
 /// when Wi-Fi starts.
 bool ReadWifiPowerSaving();
+
+/// Whether a frozen board restarts by itself (Restart When Frozen). Read when
+/// the game starts.
+bool ReadRestartWhenFrozen();
 
 /// The bytes hardware fades get for copies: `wanted`, a fifth of `psram` at
 /// most, and none (with no hardware fades at all, `fades` false) below 8 MB.

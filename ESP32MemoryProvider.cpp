@@ -185,7 +185,12 @@ size_t ESP32MemoryProvider::GetAvailable(Memory::Region region) const
 // An ESP32-P4 without it needs the room as well: its picture moves by DMA, and
 // USB asks for more each time something is plugged in. With 16 KB left a scene of
 // a few hundred objects left 1 KB, and USB could not open what was plugged in.
-#if CONFIG_ESP_HOSTED || CONFIG_IDF_TARGET_ESP32P4
+// With 64 KB left the strips' own copiers and the USB host took it down to
+// 11 KB, and USB could not open a mouse. A picture's rows brought ahead of the
+// CPU (blit/P4FetchRows.cpp) want some 30 KB more.
+#if CONFIG_IDF_TARGET_ESP32P4
+static constexpr size_t kRawInternalHeadroom = 96 * 1024;
+#elif CONFIG_ESP_HOSTED
 static constexpr size_t kRawInternalHeadroom = 64 * 1024;
 #else
 static constexpr size_t kRawInternalHeadroom = 16 * 1024;

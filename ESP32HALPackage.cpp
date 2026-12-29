@@ -48,6 +48,10 @@
 #include "DekiUART.h"  // from deki-uart
 #include "i2s/ESPIDFI2S.h"
 #include "DekiI2S.h"  // from deki-i2s
+#include "blit/P4FetchRows.h"
+#include "blit/P4IndexedRow.h"
+#include "blit/P4UpscaleLoops.h"
+#include "deki-rendering/Upscale.h"
 #include "blit/S3PIEBlitKernels.h"
 #include "blit/DualCoreRows.h"
 #include "blit/P4DmaCopy.h"
@@ -148,6 +152,22 @@ struct ESP32BackendInit
         // which reads a clear pixel's alpha and moves on, where the kernel
         // first gathers eight 3-byte pixels.)
         QuadBlit::RegisterKernel(QuadBlit::KernelOp::RGB565CopyRow, &DekiEsp32::Blit::S3PIERGB565CopyRow);
+#endif
+#if defined(CONFIG_IDF_TARGET_ESP32P4)
+        // A picture made from some of its pixels, eight at a time
+        // (blit/P4UpscaleLoops.cpp).
+        DekiRendering::SetUpscaleLoops(
+            { &DekiEsp32::Blit::P4UpscaleRow, &DekiEsp32::Blit::P4UpscaleQuarter,
+              &DekiEsp32::Blit::P4UpscalePack, &DekiEsp32::Blit::P4UpscaleFill,
+              &DekiEsp32::Blit::P4UpscaleRepeat });
+#endif
+#if defined(CONFIG_IDF_TARGET_ESP32P4)
+        // Pictures with a palette, sixteen pixels at a time
+        // (blit/P4IndexedRow.cpp).
+        QuadBlit::RegisterIndexedRow(&DekiEsp32::Blit::P4IndexedRow);
+        // A large picture's next rows come by DMA (blit/P4FetchRows.cpp).
+        QuadBlit::RegisterFetchRows(&DekiEsp32::Blit::FetchRows, &DekiEsp32::Blit::FetchWait,
+                                    DekiEsp32::Blit::kFetchMinBytes);
 #endif
         // The second core and the blender are the project's to choose:
         // ApplyDrawingChoices, once its settings can be read (ESP32Init.cpp).

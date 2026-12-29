@@ -33,7 +33,8 @@ inline CacheLines WholeCacheLines(uintptr_t begin, uintptr_t end, size_t line)
 
 /// Before a DMA copies `count` pieces (each with `src`, `dst` and `bytes`):
 /// the sources' lines written back to memory, and the destinations' lines
-/// written back and then dropped, whole lines both. Neighbours less than
+/// written back (unless the copy replaces all of them) and then dropped, whole
+/// lines both. Neighbours less than
 /// `together` bytes apart go in one call, with what lies between them: a
 /// call costs more than the lines.
 ///
@@ -45,6 +46,7 @@ void SyncCacheForPieces(const Piece* pieces, int32_t count, Cache& cache, uintpt
     auto sync = [&](bool destination)
     {
         uintptr_t begin = 0, end = 0;
+        bool gapless = true;
         auto flush = [&]()
         {
             if (end <= begin)
@@ -55,13 +57,19 @@ void SyncCacheForPieces(const Piece* pieces, int32_t count, Cache& cache, uintpt
             if (line > 0)
             {
                 const CacheLines lines = WholeCacheLines(begin, end, line);
-                cache.WriteBack(lines.first, lines.past - lines.first);
+                // Nothing of the CPU's to keep where the copy replaces every
+                // byte of the lines.
+                if (!destination || !gapless || lines.first != begin || lines.past != end)
+                {
+                    cache.WriteBack(lines.first, lines.past - lines.first);
+                }
                 if (destination)
                 {
                     cache.Drop(lines.first, lines.past - lines.first);
                 }
             }
             begin = end = 0;
+            gapless = true;
         };
         for (int32_t i = 0; i < count; ++i)
         {
@@ -70,6 +78,7 @@ void SyncCacheForPieces(const Piece* pieces, int32_t count, Cache& cache, uintpt
             {
                 flush();
             }
+            gapless = gapless && (end <= begin || at <= end);
             if (end <= begin)
             {
                 begin = at;

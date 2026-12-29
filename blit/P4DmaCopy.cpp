@@ -13,6 +13,7 @@
 #include "P4DmaCopy.h"
 
 #include "DmaCacheSync.h"
+#include "PastCache.h"
 
 #if defined(ESP32)
 #include <sdkconfig.h>  // CONFIG_IDF_TARGET_*
@@ -60,6 +61,7 @@ constexpr size_t kBlockPiece = (kMaxDescriptorBytes / kBurstBytes) * kBurstBytes
 
 bool Reachable(const void* p)
 {
+    p = ForDma(p);
     return esp_ptr_external_ram(p) || esp_ptr_dma_capable(p);
 }
 
@@ -95,9 +97,9 @@ struct DescriptorLists
 };
 
 // CopyPieces' lists, written here and not by gdma_link_mount_buffers: that
-// writes every field of every descriptor past the cache, which for the rows of
-// a block moved across a screen took 3 ms. Written through the cache and sent
-// to memory in one go they take a tenth of it.
+// reads and writes every field of every descriptor past the cache, which for
+// the rows of a block moved across a screen took 3 ms. Here each is made
+// whole and written once.
 struct PieceLists
 {
     dma_descriptor_align8_t* tx = nullptr;
@@ -130,10 +132,18 @@ bool GrowPieceLists(PieceLists& lists, int32_t count, uint32_t caps)
         lists.refused = count;
         return false;
     }
-    heap_caps_free(lists.tx);
-    heap_caps_free(lists.rx);
-    lists.tx = tx;
-    lists.rx = rx;
+    heap_caps_free(ForDma(lists.tx));
+    heap_caps_free(ForDma(lists.rx));
+    // Written past the cache from here on (PastCache.h).
+    for (dma_descriptor_align8_t* list : { tx, rx })
+    {
+        if (esp_cache_get_line_size_by_addr(list) > 0)
+        {
+            esp_cache_msync(list, bytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE);
+        }
+    }
+    lists.tx = PastCache(tx);
+    lists.rx = PastCache(rx);
     lists.room = static_cast<int32_t>(bytes / sizeof(dma_descriptor_align8_t));
     return true;
 }
@@ -145,8 +155,8 @@ void SetDescriptor(dma_descriptor_align8_t& d, const void* buffer, uint32_t byte
     made.dw0.length = bytes;
     made.dw0.suc_eof = last;
     made.dw0.owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA;
-    made.buffer = const_cast<void*>(buffer);
-    made.next = last ? nullptr : &d + 1;
+    made.buffer = const_cast<void*>(ForDma(buffer));
+    made.next = last ? nullptr : ForDma(&d + 1);
     d = made;
 }
 }  // namespace
@@ -426,14 +436,14 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
         const size_t length = last ? total - at : kBlockPiece;
         gdma_buffer_mount_config_t& tx = s.txMounts[static_cast<size_t>(y)];
         tx = {};
-        tx.buffer = const_cast<uint8_t*>(src + at);
+        tx.buffer = const_cast<uint8_t*>(ForDma(src) + at);
         tx.buffer_alignment = 1;
         tx.length = length;
         tx.flags.mark_eof = last;
         tx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
         gdma_buffer_mount_config_t& rx = s.rxMounts[static_cast<size_t>(y)];
         rx = {};
-        rx.buffer = dst + at;
+        rx.buffer = ForDma(dst) + at;
         rx.buffer_alignment = 1;
         rx.length = length;
         rx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
@@ -444,14 +454,14 @@ QuadBlit::RectCopyResult DmaEngine::Copy(const uint8_t* src, size_t srcStride, u
         const bool report = last || (running && (y + 1) % kChunkRows == 0);
         gdma_buffer_mount_config_t& tx = s.txMounts[static_cast<size_t>(y)];
         tx = {};
-        tx.buffer = const_cast<uint8_t*>(src + static_cast<size_t>(y) * srcStride);
+        tx.buffer = const_cast<uint8_t*>(ForDma(src) + static_cast<size_t>(y) * srcStride);
         tx.buffer_alignment = 1;
         tx.length = rowBytes;
         tx.flags.mark_eof = report;
         tx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
         gdma_buffer_mount_config_t& rx = s.rxMounts[static_cast<size_t>(y)];
         rx = {};
-        rx.buffer = dst + static_cast<size_t>(y) * dstStride;
+        rx.buffer = ForDma(dst) + static_cast<size_t>(y) * dstStride;
         rx.buffer_alignment = 1;
         rx.length = rowBytes;
         rx.flags.mark_final = last ? GDMA_FINAL_LINK_TO_NULL : GDMA_FINAL_LINK_TO_DEFAULT;
@@ -550,7 +560,11 @@ QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece* pieces, int32_t coun
     }
     State& s = *m_State;
     PieceLists* lists = nullptr;
-    if (count <= kFastRows && GrowPieceLists(s.fastPieces, kFastRows, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA))
+    // As long as they need to be, in steps: an engine that copies 16 rows at
+    // a time has no use for room for kFastRows of them.
+    constexpr int32_t kStep = 32;
+    const int32_t room = (count + kStep - 1) / kStep * kStep;
+    if (count <= kFastRows && GrowPieceLists(s.fastPieces, room, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA))
     {
         lists = &s.fastPieces;
     }
@@ -576,13 +590,6 @@ QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece* pieces, int32_t coun
         SetDescriptor(lists->tx[i], pieces[i].src, pieces[i].bytes, last);
         SetDescriptor(lists->rx[i], pieces[i].dst, pieces[i].bytes, last);
     }
-    for (dma_descriptor_align8_t* list : { lists->tx, lists->rx })
-    {
-        if (esp_cache_get_line_size_by_addr(list) > 0)
-        {
-            cache.WriteBack(reinterpret_cast<uintptr_t>(list), static_cast<size_t>(count) * sizeof(*list));
-        }
-    }
 
     s.height = 1;
     // it reports once, at its end
@@ -590,8 +597,8 @@ QuadBlit::RectCopyResult DmaEngine::CopyPieces(const Piece* pieces, int32_t coun
     m_Reports = 0;
     m_Running = true;
     xSemaphoreTake(s.done, 0);
-    gdma_start(s.rx, reinterpret_cast<intptr_t>(lists->rx));
-    gdma_start(s.tx, reinterpret_cast<intptr_t>(lists->tx));
+    gdma_start(s.rx, reinterpret_cast<intptr_t>(ForDma(lists->rx)));
+    gdma_start(s.tx, reinterpret_cast<intptr_t>(ForDma(lists->tx)));
     return RectCopyResult::Running;
 }
 

@@ -23,6 +23,11 @@ TEST(ESP32ProjectSettings, WithNothingSetTheWifiRadioSavesPower)
     EXPECT_TRUE(ReadWifiPowerSaving());
 }
 
+TEST(ESP32ProjectSettings, WithNothingSetAFrozenBoardRestarts)
+{
+    EXPECT_TRUE(ReadRestartWhenFrozen());
+}
+
 TEST(ESP32ProjectSettings, HardwareFadesGetAFifthOfThePsramAtMost)
 {
     const size_t mb = 1024u * 1024u;

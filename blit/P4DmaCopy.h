@@ -56,6 +56,9 @@ public:
     /// A copy is running.
     bool Running() const { return m_Running; }
 
+    /// A copy has once stalled, so the CPU may have written a destination.
+    bool HasStalled() const { return m_SaidTimeout; }
+
     // The interrupt's side, public for its callback.
     void OnReport();
 

@@ -4,6 +4,7 @@
 #include <deki/Engine.h>
 #include <deki/LogSystem.h>
 #include <deki/providers/IDisplay.h>
+#include "FrozenRestart.h"
 #include <esp_sleep.h>
 #include <esp_timer.h>
 #include <driver/gpio.h>
@@ -133,6 +134,7 @@ void ESPIDFPower::EnterSleep(SleepMode mode)
     else
     {
         // Never returns; the device reboots on wake.
+        DekiEsp32::StopFrozenRestart();
         esp_deep_sleep_start();
     }
 

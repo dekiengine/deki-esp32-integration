@@ -5,6 +5,8 @@
 #include <deki/LogSystem.h>
 
 #include "blit/P4DmaCopy.h"
+#include "blit/P4SwapCopy.h"
+#include "blit/PastCache.h"
 
 #if defined(ESP32)
 #include <esp_attr.h>
@@ -17,7 +19,7 @@
 #include <soc/soc_caps.h>
 #if SOC_MIPI_DSI_SUPPORTED
 #include <driver/ledc.h>
-#include <esp_async_color_convert.h>
+#include <esp_cache.h>
 #include <esp_lcd_mipi_dsi.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
@@ -66,16 +68,6 @@ public:
         if (m_Refreshed)
         {
             vSemaphoreDelete(m_Refreshed);
-        }
-        // Not with a swap still under way (WaitSwap gave up on it): it ends
-        // with this semaphore.
-        if (m_Swapper && esp_async_color_convert_uninstall(m_Swapper) != ESP_OK)
-        {
-            return;
-        }
-        if (m_Swapped)
-        {
-            vSemaphoreDelete(m_Swapped);
         }
     }
 
@@ -200,7 +192,17 @@ public:
 
     uint8_t* GetFrameBuffer(int32_t index) const override
     {
-        return index >= 0 && index < m_BufferCount ? m_Buffers[index] : nullptr;
+        if (index < 0 || index >= m_BufferCount)
+        {
+            return nullptr;
+        }
+        m_Cached[index] = true;
+        return m_Buffers[index];
+    }
+
+    const uint8_t* GetCopySource(int32_t index) const override
+    {
+        return index >= 0 && index < m_BufferCount ? CopyAddress(index) : nullptr;
     }
 
     bool Show(int32_t index) override
@@ -216,7 +218,10 @@ public:
         m_Previous.store(m_Queued.load(std::memory_order_relaxed), std::memory_order_relaxed);
         m_InShow.store(true, std::memory_order_release);
         m_Queued.store(index, std::memory_order_release);
-        const esp_err_t err = esp_lcd_panel_draw_bitmap(m_Panel, 0, 0, m_Width, m_Height, m_Buffers[index]);
+        // It writes back the rows it is given: one will do where the CPU has
+        // written none.
+        const int32_t rows = MayBeCached(index) ? m_Height : 1;
+        const esp_err_t err = esp_lcd_panel_draw_bitmap(m_Panel, 0, 0, m_Width, rows, m_Buffers[index]);
         m_InShow.store(false, std::memory_order_release);
         return err == ESP_OK;
     }
@@ -321,24 +326,32 @@ public:
         {
             return false;
         }
-        async_color_convert_request_t r = {};
-        r.src_buffer = src;
-        r.src_stride = static_cast<uint32_t>(srcStridePixels);
-        // The rows from this one on only: the driver writes back the cache
-        // over the whole picture it is given.
-        r.dst_buffer = m_Buffers[index] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
-        r.dst_stride = static_cast<uint32_t>(m_Width);
-        r.dst_x = static_cast<uint32_t>(x);
-        r.copy_width = static_cast<uint32_t>(pixels);
-        r.copy_height = static_cast<uint32_t>(rows);
-        r.src_color_format = ESP_COLOR_FOURCC_RGB24;
-        r.dst_color_format = ESP_COLOR_FOURCC_BGR24;
-        return StartSwap(r);
+        WaitRowsCopy();
+        if (MayBeCached(index))
+        {
+            // All of it at once, so that the copies after this one, and those
+            // of the frames to come, need not.
+            esp_cache_msync(m_Buffers[index], static_cast<size_t>(m_Width) * m_Height * 3,
+                            ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE |
+                                ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+            m_Cached[index] = false;
+        }
+        Blit::SwapEngine::Copy c;
+        c.src = src;
+        c.srcCached = Blit::ForDma(src) == src;
+        c.srcStride = srcStridePixels;
+        c.dst = m_Buffers[index] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
+        c.dstStride = m_Width;
+        c.dstX = x;
+        c.pixels = pixels;
+        c.rows = rows;
+        c.dstCached = false;
+        return m_Swaps.Start(c);
     }
 
     void WaitRowsCopy() override
     {
-        WaitSwap();
+        m_Swaps.Wait();
         m_Rows.Wait(INT32_MAX);
         if (m_Shared)
         {
@@ -365,7 +378,7 @@ public:
                 return false;
             }
             uint8_t* to =
-                m_Buffers[index] + (static_cast<size_t>(p.y) * m_Width + static_cast<size_t>(p.x)) * m_PixelBytes;
+                CopyAddress(index) + (static_cast<size_t>(p.y) * m_Width + static_cast<size_t>(p.x)) * m_PixelBytes;
             for (int32_t at = 0; at < p.pixels; at += piecePixels)
             {
                 const int32_t n = std::min(piecePixels, p.pixels - at);
@@ -431,17 +444,16 @@ public:
                 return false;
             }
             WaitRowsCopy();
-            async_color_convert_request_t r = {};
-            r.src_buffer = m_Buffers[from] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
-            r.src_stride = static_cast<uint32_t>(m_Width);
-            r.src_x = static_cast<uint32_t>(x);
-            r.dst_buffer = dst;
-            r.dst_stride = static_cast<uint32_t>(dstStride / 3);
-            r.copy_width = static_cast<uint32_t>(pixels);
-            r.copy_height = static_cast<uint32_t>(rows);
-            r.src_color_format = ESP_COLOR_FOURCC_BGR24;
-            r.dst_color_format = ESP_COLOR_FOURCC_RGB24;
-            return StartSwap(r) && WaitSwap();
+            Blit::SwapEngine::Copy c;
+            c.src = m_Buffers[from] + static_cast<size_t>(y) * static_cast<size_t>(m_Width) * 3;
+            c.srcStride = m_Width;
+            c.srcX = x;
+            c.srcCached = MayBeCached(from);
+            c.dst = dst;
+            c.dstStride = static_cast<int32_t>(dstStride / 3);
+            c.pixels = pixels;
+            c.rows = rows;
+            return m_Swaps.Start(c) && m_Swaps.Wait();
         }
         const size_t rowBytes = static_cast<size_t>(m_Width) * 2;
         const uint8_t* src = m_Buffers[from] + static_cast<size_t>(y) * rowBytes + static_cast<size_t>(x) * 2;
@@ -455,79 +467,23 @@ public:
     }
 
 private:
-    // Starts `r`, once the copy before it has ended. Its pictures are as high
-    // as what is copied. False, having started nothing, when it cannot.
-    bool StartSwap(async_color_convert_request_t& r)
+    // The CPU's cache may hold some of frame buffer `index`: what the CPU
+    // wrote and memory lacks, or what a copy has replaced since.
+    bool MayBeCached(int32_t index) const { return m_Cached[index] || !m_24Bit || m_Rows.HasStalled(); }
+
+    /// Frame buffer `index` for a copy to read or write: past the cache where
+    /// that holds none of it.
+    uint8_t* CopyAddress(int32_t index) const
     {
-        WaitRowsCopy();
-        if (m_SwapFailed)
-        {
-            return false;
-        }
-        if (!m_Swapper)
-        {
-            async_color_convert_config_t config = {};
-            // One at a time, and one spare: the driver takes a transfer back
-            // just after it has said that it ended.
-            config.backlog = 2;
-            m_Swapped = m_Swapped ? m_Swapped : xSemaphoreCreateBinary();
-            const esp_err_t err =
-                m_Swapped ? esp_async_color_convert_install_dma2d(&config, &m_Swapper) : ESP_ERR_NO_MEM;
-            if (err != ESP_OK)
-            {
-                m_Swapper = nullptr;
-                m_SwapFailed = true;
-                DEKI_LOG_WARNING("ESPIDFDsiPanel: no 2D-DMA to swap pixels with (%s); the CPU does, slowly",
-                                 esp_err_to_name(err));
-                return false;
-            }
-        }
-        r.src_height = r.copy_height;
-        r.dst_height = r.copy_height;
-        const esp_err_t err = esp_async_color_convert(m_Swapper, &r, &OnSwapped, this);
-        if (err != ESP_OK)
-        {
-            m_SwapFailed = true;
-            DEKI_LOG_WARNING("ESPIDFDsiPanel: the 2D-DMA took no swap (%s); the CPU does them from now on, slowly",
-                             esp_err_to_name(err));
-            return false;
-        }
-        m_Swapping = true;
-        return true;
+        return MayBeCached(index) ? m_Buffers[index] : Blit::PastCache(m_Buffers[index]);
     }
 
-    // Waits for the swap under way, if there is one. False when it did not
-    // end: no other is started then.
-    bool WaitSwap()
-    {
-        if (!m_Swapping)
-        {
-            return true;
-        }
-        m_Swapping = false;
-        // A whole frame from PSRAM to PSRAM takes 40 ms.
-        if (xSemaphoreTake(m_Swapped, pdMS_TO_TICKS(500)) == pdTRUE)
-        {
-            return true;
-        }
-        m_SwapFailed = true;
-        DEKI_LOG_ERROR("ESPIDFDsiPanel: a swap by the 2D-DMA did not end; the CPU does them from now on, slowly");
-        return false;
-    }
+    // Whoever asked for the buffer may have read or written it since its
+    // cache was last dropped (StartSwappedCopy does that).
+    mutable bool m_Cached[3] = { true, true, true };
 
-    static bool IRAM_ATTR OnSwapped(async_color_convert_handle_t, async_color_convert_event_data_t*, void* ctx)
-    {
-        BaseType_t woken = pdFALSE;
-        xSemaphoreGiveFromISR(static_cast<ESPIDFDsiPanel*>(ctx)->m_Swapped, &woken);
-        return woken == pdTRUE;
-    }
-
-    // Swapping pixels for a 24-bit panel (StartSwap), started on first use.
-    async_color_convert_handle_t m_Swapper = nullptr;
-    // given at the end of a swap
-    SemaphoreHandle_t m_Swapped = nullptr;
-    bool m_Swapping = false;
-    bool m_SwapFailed = false;
+    // Pixels swapped for a 24-bit panel.
+    Blit::SwapEngine m_Swaps{ "frame pixels" };
 
     static constexpr ledc_timer_bit_t kBacklightBits = LEDC_TIMER_11_BIT;
 
