@@ -72,6 +72,7 @@ The **ESP32** section of the editor's Project Settings:
 | Draw On Both Cores | on | On a chip with two cores free for it (the ESP32-P4), splits large pictures and strips between them. Off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. |
 | Hardware Fades | on | Lets the ESP32-P4's PPA draw pictures that are partly see-through. On 24-bit screens it also draws large 16-bit pictures. |
 | Hardware Fade Memory MB | 6 | PSRAM for the copies of pictures that fade in a colour or have see-through parts (a fifth of the PSRAM at most). 0 keeps hardware fades to plain pictures. |
+| Restart When Frozen | on | Restarts the board by itself when it has been frozen for 10 seconds, as its reset button would. |
 
 They are read once when the game starts, and the boot log says what the
 board uses. A board package sets its own in its platform's
