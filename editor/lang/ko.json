@@ -36,5 +36,22 @@
     "Its voltage, in millivolts": "전압(밀리볼트)",
     "Millivolts": "밀리볼트",
     "The LDO channel, as the datasheet numbers it (3 for LDO_VO3)": "데이터시트 번호로 지정하는 LDO 채널입니다 (LDO_VO3이면 3)",
-    "Turns on an LDO regulator of the chip (ESP32-P4) at a set voltage, for a rail of the board.": "칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다."
+    "Turns on an LDO regulator of the chip (ESP32-P4) at a set voltage, for a rail of the board.": "칩(ESP32-P4)의 LDO 레귤레이터를 정해진 전압으로 켜서 보드의 전원 레일에 씁니다.",
+    "ESP32": "ESP32",
+    "Settings": "설정",
+    "Draw On Both Cores": "두 코어로 그리기",
+    "Draw on both cores, on a chip that has two free for it (the ESP32-P4): large pictures and whole strips are split between them, which suits a game that redraws most of the screen every frame. Off, the game draws on one core and the other is left to Wi-Fi, sound and your own tasks. The boot log says which a board uses.": "그리기에 쓸 수 있는 코어가 두 개인 칩(ESP32-P4)에서 두 코어로 그립니다. 큰 그림과 전체 스트립을 둘이 나눠 맡으므로, 매 프레임 화면 대부분을 다시 그리는 게임에 맞습니다. 끄면 한 코어로 그리고 다른 코어는 Wi-Fi, 소리, 직접 만든 작업에 남겨 둡니다. 보드가 어느 쪽을 쓰는지는 부팅 로그에 나옵니다.",
+    "ESP32 Camera Setup": "ESP32 카메라 설정",
+    "ESP32 Project Settings": "ESP32 프로젝트 설정",
+    "Hardware Fade Memory MB": "하드웨어 페이드 메모리(MB)",
+    "Hardware Fades": "하드웨어 페이드",
+    "I2C Port": "I2C 포트",
+    "Let the Wi-Fi radio sleep between the router's beacons, which saves power on a battery. Off, the radio stays awake: a reply comes about 100 ms sooner, and the device does not drop off the network for seconds at a time when it misses beacons. Turn it off on a device that is plugged in.": "공유기의 비콘 사이에 Wi-Fi 무선을 쉬게 해 배터리를 아낍니다. 끄면 무선이 계속 깨어 있어 응답이 약 100ms 빨리 오고, 비콘을 놓쳤을 때 몇 초씩 네트워크에서 끊기지 않습니다. 전원에 꽂아 쓰는 기기에서는 끄세요.",
+    "Let the chip's pixel accelerator (the ESP32-P4's PPA) draw pictures that are partly see-through: a fade costs about a fifth of what one core takes, and a third of what both do. On 24-bit screens it also draws large 16-bit pictures. The colours are the same to within one step of a 16-bit colour. It keeps two of the chip's three 2D-DMA send channels and one of its two receive channels; turn it off if your own code needs them. Needs 8 MB of PSRAM or more.": "반투명한 그림을 칩의 픽셀 가속기(ESP32-P4의 PPA)로 그립니다. 페이드에 드는 시간은 코어 하나의 약 5분의 1, 둘을 쓸 때의 약 3분의 1입니다. 24비트 화면에서는 큰 16비트 그림도 그립니다. 색 차이는 16비트 색의 한 단계 이내입니다. 칩의 2D-DMA 송신 채널 세 개 중 두 개와 수신 채널 두 개 중 하나를 계속 쓰므로, 직접 만든 코드에 필요하면 끄세요. PSRAM 8 MB 이상이 필요합니다.",
+    "Looks for a MIPI-CSI camera (ESP32-P4, SC2336 sensor) at boot. The game turns it on when it needs it.": "부팅할 때 MIPI-CSI 카메라(ESP32-P4, SC2336 센서)를 찾습니다. 필요할 때 게임이 켭니다.",
+    "PSRAM the hardware fades may use, in megabytes, for the copies of pictures that fade in a colour or have see-through parts of their own (never more than a fifth of the PSRAM). A picture with no room for its copy is faded by the processor. 0 keeps hardware fades to plain pictures.": "하드웨어 페이드가 쓸 수 있는 PSRAM(메가바이트)입니다. 색을 입혀 페이드하거나 원래 투명한 부분이 있는 그림의 복사본에 씁니다(PSRAM의 5분의 1을 넘지 않습니다). 복사본을 둘 자리가 없는 그림은 프로세서가 처리합니다. 0이면 일반 그림에만 하드웨어 페이드를 씁니다.",
+    "Restart When Frozen": "멈추면 다시 시작",
+    "Restart the board by itself when it has been frozen for 10 seconds, as its reset button would. Loading for longer than that is fine: only a board that has stopped altogether counts.": "보드가 10초 동안 멈춰 있으면 리셋 버튼을 누른 것처럼 자동으로 다시 시작합니다. 로딩이 그보다 오래 걸려도 괜찮습니다. 완전히 멈춘 보드만 해당합니다.",
+    "The I2C bus the camera's sensor is on, as its I2C Bus step numbers it": "카메라 센서가 연결된 I2C 버스이며, I2C 버스 단계에서 매긴 번호를 씁니다",
+    "Wifi Power Saving": "Wi-Fi 절전"
 }
