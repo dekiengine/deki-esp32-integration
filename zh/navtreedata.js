@@ -37,14 +37,13 @@ var NAVTREE =
       [ "ESP32 设置", "index.html#s-esp32-settings", null ]
     ] ],
     [ "更新日志", "index.html#changelog", [
-      [ "0.71.0", "index.html#autotoc_md0", null ],
+      [ "0.72.0", "index.html#autotoc_md0", null ],
       [ "Added", "index.html#autotoc_md1", null ],
-      [ "Changed", "index.html#autotoc_md2", null ],
-      [ "Fixed", "index.html#autotoc_md3", null ],
-      [ "0.70.0", "index.html#autotoc_md4", null ],
-      [ "Added", "index.html#autotoc_md5", null ],
-      [ "Changed", "index.html#autotoc_md6", null ],
-      [ "Fixed", "index.html#autotoc_md7", null ]
+      [ "Fixed", "index.html#autotoc_md2", null ],
+      [ "0.71.0", "index.html#autotoc_md3", null ],
+      [ "Added", "index.html#autotoc_md4", null ],
+      [ "Changed", "index.html#autotoc_md5", null ],
+      [ "Fixed", "index.html#autotoc_md6", null ]
     ] ]
   ] ]
 ];
